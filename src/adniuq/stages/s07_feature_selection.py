@@ -13,12 +13,12 @@ from ..paths import (
     require,
 )
 from ..selection import write_feature_selection
-from .s04_individual_models import MODELS, assemble
+from .s06_individual_models import MODELS, assemble
 
 
 def main(argv: list | None = None) -> None:
     parser = argparse.ArgumentParser(
-        prog="s04_feature_selection",
+        prog="s07_feature_selection",
         description="Export what each model kept and what the lasso zeroed - the three "
                     "single-modality models and the two fusion models.",
     )

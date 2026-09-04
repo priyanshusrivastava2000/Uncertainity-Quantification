@@ -14,7 +14,7 @@ from ..paths import (
     ensure_output_dirs,
     require,
 )
-from .s13_modality_handoff import (
+from .s10_modality_handoff import (
     CELL_COLOURS,
     INK,
     MODALITIES,
@@ -289,6 +289,13 @@ def summary_row(patients, incoming_n, source, target, args) -> dict:
 
 
 def plot_audit(patients, source, target, args, out_path: Path) -> None:
+    """Waterfall: what a second opinion would do to the calls the source model kept.
+
+    Starts at the number the source model got right, subtracts the good calls the
+    target would overturn (broken), adds the bad calls it would fix (rescued), and
+    lands on what the target would have got right. The two middle bars are the whole
+    argument: if BROKEN is short, the confident calls are stable under a dearer test.
+    """
     import matplotlib
 
     matplotlib.use("Agg")
@@ -296,114 +303,64 @@ def plot_audit(patients, source, target, args, out_path: Path) -> None:
 
     s_correct = patients[f"{source}_correct"].to_numpy() == 1
     t_correct = patients[f"{target}_correct"].to_numpy() == 1
-    t_high = patients[f"{target}_band"].to_numpy() == "high"
     n = len(patients)
 
-    fig, axes = plt.subplots(1, 2, figsize=(13.0, 5.6))
-    fig.patch.set_facecolor(SURFACE)
+    start = int(s_correct.sum())
+    broken = int((s_correct & ~t_correct).sum())
+    rescued = int((~s_correct & t_correct).sum())
+    finish = int(t_correct.sum())
 
-    # left: what the kept patients look like before and after the second opinion
-    ax = axes[0]
+    fig = plt.figure(figsize=(7.6, 5.0))
+    fig.patch.set_facecolor(SURFACE)
+    ax = fig.add_subplot(111)
     ax.set_facecolor(SURFACE)
-    columns = [
-        (f"{name(source)}\n(all kept, conf >= {args.gate:.2f})", [
-            ("right", int(s_correct.sum()), CELL_COLOURS["high-correct"]),
-            # the column header already says every one of these was above the gate, so
-            # the segment only has to carry right/wrong - the long label overruns the bar
-            ("WRONG", int((~s_correct).sum()), CELL_COLOURS["high-incorrect"]),
-        ]),
-        (f"{name(target)}\nsecond opinion", [
-            ("HIGH & right", int((t_high & t_correct).sum()), CELL_COLOURS["high-correct"]),
-            ("HIGH & WRONG", int((t_high & ~t_correct).sum()),
-             CELL_COLOURS["high-incorrect"]),
-            ("low & right", int((~t_high & t_correct).sum()), CELL_COLOURS["low-correct"]),
-            ("low & wrong", int((~t_high & ~t_correct).sum()),
-             CELL_COLOURS["low-incorrect"]),
-        ]),
+
+    after_broken = start - broken
+    # (x, bottom, height, colour, label, value-text)
+    bars = [
+        (0, 0, start, CELL_COLOURS["high-correct"], f"{name(source)}\nwas right", f"{start}"),
+        (1, after_broken, broken, CELL_COLOURS["high-incorrect"], "BROKEN", f"-{broken}"),
+        (2, after_broken, rescued, CELL_COLOURS["low-correct"], "RESCUED", f"+{rescued}"),
+        (3, 0, finish, CELL_COLOURS["high-correct"],
+         f"{name(target)}\nwould be right", f"{finish}"),
     ]
-    for x, (_column_label, segments) in enumerate(columns):
-        bottom = 0
-        for label, value, colour in segments:
-            if not value:
-                continue
-            ax.bar(x, value, bottom=bottom, width=0.55, color=colour, edgecolor=SURFACE,
-                   linewidth=2)
-            dark = colour in (CELL_COLOURS["high-correct"], CELL_COLOURS["high-incorrect"])
-            if value < 0.08 * n:  # too thin to hold two lines of text
-                ax.text(x + 0.31, bottom + value / 2.0, f"{label}  {value}", ha="left",
-                        va="center", fontsize=9, color=INK)
-            else:
-                ax.text(x, bottom + value / 2.0, f"{label}\n{value}", ha="center",
-                        va="center", fontsize=9.5, color=("#ffffff" if dark else INK))
-            bottom += value
-    ax.set_xticks([0, 1])
-    ax.set_xlim(-0.5, 1.7)
-    ax.set_xticklabels([c[0] for c in columns], fontsize=11, color=INK)
-    ax.set_ylabel("patients", fontsize=10.5, color=INK)
-    ax.set_title(f"the {n} patients {name(source)} was sure about", fontsize=11.5,
-                 color=INK, pad=12)
+    for x, bottom, height, colour, label, value in bars:
+        ax.bar(x, height, bottom=bottom, width=0.56, color=colour,
+               edgecolor=SURFACE, linewidth=2)
+        ax.text(x, bottom + height + 0.015 * start, value, ha="center", va="bottom",
+                fontsize=12, fontweight="bold", color=INK)
+
+    # connectors between the running totals
+    for x0, y in ((0, start), (1, after_broken), (2, after_broken + rescued)):
+        ax.plot([x0 + 0.28, x0 + 1 - 0.28], [y, y], color="#c8c8c8",
+                linewidth=1.1, linestyle=(0, (3, 3)), zorder=0)
+
+    ax.set_xticks(range(4))
+    ax.set_xticklabels([b[4] for b in bars], fontsize=10, color=INK)
+    ax.set_ylabel("correct calls", fontsize=10.5, color=INK)
+    ax.set_ylim(0, start * 1.22)
     ax.tick_params(colors=MUTED, length=0)
     ax.grid(axis="y", color="#ececec", linewidth=1)
     ax.set_axisbelow(True)
     for spine in ax.spines.values():
         spine.set_visible(False)
 
-    # right: correctness transition 2x2
-    ax = axes[1]
-    ax.set_facecolor(SURFACE)
-    counts = np.array([
-        [int((s_correct & t_correct).sum()), int((s_correct & ~t_correct).sum())],
-        [int((~s_correct & t_correct).sum()), int((~s_correct & ~t_correct).sum())],
-    ], dtype=float)
-    vmax = counts.max() if counts.max() else 1.0
-    mesh = ax.pcolormesh(counts[::-1], cmap=plt.cm.Blues, vmin=0, vmax=vmax,
-                         edgecolors=SURFACE, linewidth=4)
-    notes = [["stayed right", "BROKEN"], ["RESCUED", "both wrong"]]
-    for row in range(2):
-        for col in range(2):
-            value = counts[row, col]
-            dark = value > 0.5 * vmax
-            colour = "#ffffff" if dark else INK
-            ax.text(col + 0.5, (1 - row) + 0.58, f"{int(value)}", ha="center", va="center",
-                    fontsize=26, fontweight="bold", color=colour)
-            ax.text(col + 0.5, (1 - row) + 0.32, notes[row][col], ha="center", va="center",
-                    fontsize=10, style="italic", color=("#eaeaea" if dark else MUTED))
-    ax.set_xticks([0.5, 1.5])
-    ax.set_yticks([0.5, 1.5])
-    ax.set_xticklabels([f"{name(target)} right", f"{name(target)} wrong"],
-                       fontsize=11, color=INK)
-    ax.set_yticklabels([f"{name(source)}\nwrong", f"{name(source)}\nright"],
-                       fontsize=11, color=INK)
-    ax.tick_params(length=0)
-    ax.xaxis.set_ticks_position("top")
-    ax.set_xlim(0, 2)
-    ax.set_ylim(0, 2)
-    for spine in ax.spines.values():
-        spine.set_visible(False)
-    cbar = fig.colorbar(mesh, ax=ax, fraction=0.045, pad=0.03)
-    cbar.ax.tick_params(labelsize=9, color=MUTED, labelcolor=MUTED)
-    cbar.outline.set_visible(False)
+    ax.set_title(
+        f"Second opinion on the {n} patients {name(source)} kept",
+        fontsize=12.5, fontweight="bold", color=INK, pad=26,
+    )
+    pct = 100.0 * broken / n if n else 0.0
+    ax.text(0.5, 1.015,
+            f"{name(target)} would overturn {broken} of {name(source)}'s correct calls "
+            f"({pct:.1f}% of the kept patients)",
+            transform=ax.transAxes, ha="center", fontsize=9.5, color=MUTED)
 
-    fig.text(0.5, 0.965,
-             f"Second opinion on the patients {name(source)} kept: "
-             f"{name(source)} confident -> {name(target)}",
-             ha="center", fontsize=13.5, fontweight="bold", color=INK)
-    fig.text(0.5, 0.915,
-             f"{n} of the test half had {name(source)} confidence >= {args.gate:.2f}"
-             f"   -   accuracy {name(source)} {float(s_correct.mean()):.3f} vs "
-             f"{name(target)} {float(t_correct.mean()):.3f}   -   "
-             f"{int((~s_correct & t_correct).sum())} rescued / "
-             f"{int((s_correct & ~t_correct).sum())} broken",
-             ha="center", fontsize=9.5, color=MUTED)
-
-    fig.tight_layout(rect=[0, 0, 1, 0.88])
-    fig.savefig(out_path, dpi=150, facecolor=SURFACE)
+    fig.savefig(out_path, dpi=150, facecolor=SURFACE,
+                bbox_inches="tight", pad_inches=0.14)
     plt.close(fig)
-
-
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="s15_confident_audit",
+        prog="s12_confident_audit",
         description="Take the patients the source model was CONFIDENT about - the ones "
                     "stage 13 keeps and never routes - and score them with the "
                     "already-fitted target model to count rescues and breakages.")

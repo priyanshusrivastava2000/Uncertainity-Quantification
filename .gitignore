@@ -1,3 +1,6 @@
+# ---------------------------------------------------------------------------
+# Python
+# ---------------------------------------------------------------------------
 __pycache__/
 *.py[cod]
 *.egg-info/
@@ -12,6 +15,9 @@ env/
 .mypy_cache/
 .ruff_cache/
 
+# ---------------------------------------------------------------------------
+# Editors and OS
+# ---------------------------------------------------------------------------
 .vscode/
 .idea/
 .DS_Store
@@ -20,5 +26,53 @@ Thumbs.db
 # Excel lock files
 ~$*
 
-# ADNI source tables are licence-restricted and are never committed
+# ---------------------------------------------------------------------------
+# ADNI source tables
+#
+# Access is granted per investigator under the ADNI Data Use Agreement, which
+# permits analysis but forbids redistribution. No ADNI record may be committed.
+# ---------------------------------------------------------------------------
 data/
+
+# ---------------------------------------------------------------------------
+# Dissertation
+#
+# The LaTeX sources, the built PDFs, the drafts and the format/reference
+# material are not part of the codebase and are not published here.
+# ---------------------------------------------------------------------------
+dissertation/
+
+# ---------------------------------------------------------------------------
+# Pipeline outputs
+#
+# Deny by default, then re-include only artefacts that contain no participant
+# rows. Anything keyed by RID stays untracked, whether it exists today or is
+# produced by a later run. Add a new exception only after checking the file has
+# no RID column and no per-patient sheet.
+# ---------------------------------------------------------------------------
+outputs/**
+!outputs/**/
+
+# figures
+!outputs/06_individual_models/confidence_matrix_*.png
+!outputs/08_selection_matrix/selection_matrix.png
+!outputs/09_cross_validation/cv_auc_distribution.png
+!outputs/10_modality_handoff/hop*.png
+!outputs/10_modality_handoff/confident_audit/confident_*_audit.png
+!outputs/11_fusion_handoff/hop*.png
+
+# aggregate tables and summaries
+!outputs/01_baseline_data/audit_report.md
+!outputs/06_individual_models/individual_results.csv
+!outputs/06_individual_models/*_feature_selection.xlsx
+!outputs/08_selection_matrix/selection_matrix.csv
+!outputs/08_selection_matrix/selection_matrix.xlsx
+!outputs/09_cross_validation/cv_summary.csv
+!outputs/09_cross_validation/cv_repeats.csv
+!outputs/09_cross_validation/cross_validation.xlsx
+!outputs/10_modality_handoff/handoff_model_results.csv
+!outputs/10_modality_handoff/confident_audit/confident_*_summary.csv
+!outputs/11_fusion_handoff/fusion_model_results.csv
+
+# console logs
+*.log

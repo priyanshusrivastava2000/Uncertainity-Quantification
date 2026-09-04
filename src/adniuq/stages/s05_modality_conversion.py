@@ -54,7 +54,7 @@ SPEC = {"mri": mri_spec, "csf": csf_spec}
 
 def main(argv: list | None = None) -> None:
     parser = argparse.ArgumentParser(
-        prog="s03_modality_conversion",
+        prog="s05_modality_conversion",
         description="Assemble the MRI or CSF conversion dataset on the canonical split.",
     )
     parser.add_argument("--modality", required=True, choices=sorted(SPEC))

@@ -278,11 +278,9 @@ def plot_matrix(counts, display_name, hi, n, acc, acc_hi, acc_lo, out_path, auc=
             return "n/a"
         return f"{value:.3f}"
 
-    parts = ([] if auc is None else [f"AUC {fmt(auc)}"]) + [
-        f"accuracy {fmt(acc)}",
-        f"acc | HIGH conf {fmt(acc_hi)}",
-        f"acc | LOW conf {fmt(acc_lo)}",
-    ]
+    # the chapter compares models on ROC-AUC and the confidence cells only, so the
+    # accuracy figures are deliberately kept off the panel.
+    parts = [] if auc is None else [f"ROC-AUC {fmt(auc)}"]
     subtitle = "      -      ".join(parts)
     fig.text(0.5, 0.875, subtitle, ha="center",
              fontsize=(9.5 if len(subtitle) > 78 else 10.5), color=muted)
@@ -292,7 +290,10 @@ def plot_matrix(counts, display_name, hi, n, acc, acc_hi, acc_lo, out_path, auc=
     cbar.ax.tick_params(labelsize=9, color=muted, labelcolor=muted)
     cbar.outline.set_visible(False)
 
-    fig.savefig(out_path, dpi=150, facecolor=surface)
+    # crop to the drawn content: the panels are tiled side by side in the write-up,
+    # so the slack the fixed layout leaves below the axes would waste page height.
+    fig.savefig(out_path, dpi=150, facecolor=surface,
+                bbox_inches="tight", pad_inches=0.12)
     plt.close(fig)
 
 

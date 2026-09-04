@@ -8,7 +8,7 @@ from ..paths import (
     FUSION_SPLIT_CSV,
     FUSION_XLSX,
 )
-from .s13_modality_handoff import build_parser, resolve_gates, run_handoff
+from .s10_modality_handoff import build_parser, resolve_gates, run_handoff
 
 # same machinery as stage 13, same 50-50 split, but the chain grows a modality at each
 # step instead of swapping one for another: MMSE -> MMSE+MRI -> MMSE+MRI+CSF
@@ -26,7 +26,7 @@ FUSION_PATHS = {
 
 def main(argv: list | None = None) -> None:
     parser = build_parser(
-        "s14_fusion_handoff",
+        "s11_fusion_handoff",
         "Train MMSE, MMSE+MRI and MMSE+MRI+CSF on the same 50-50 split and hand the "
         "patients each model is unsure about to the next, wider one.",
         CHAIN,

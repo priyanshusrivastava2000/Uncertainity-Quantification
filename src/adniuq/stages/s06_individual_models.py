@@ -136,7 +136,7 @@ def run(key: str, args) -> dict:
 
 def main(argv: list | None = None) -> None:
     parser = argparse.ArgumentParser(
-        prog="s04_individual_models",
+        prog="s06_individual_models",
         description="Fit one CLG-Lasso conversion classifier per modality and per "
                     "fusion of modalities, all on the same canonical split.",
     )

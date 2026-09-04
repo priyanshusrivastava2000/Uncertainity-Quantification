@@ -28,7 +28,7 @@ PROVENANCE = [
 
 def main(argv: list | None = None) -> None:
     parser = argparse.ArgumentParser(
-        prog="s03_mmse_conversion",
+        prog="s04_mmse_conversion",
         description="Assemble the MMSE conversion dataset and fix the canonical split.",
     )
     parser.add_argument("--max-gap-months", type=float, default=None,

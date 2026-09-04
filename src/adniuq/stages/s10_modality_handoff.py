@@ -408,6 +408,11 @@ def hop_summary_row(patients: pd.DataFrame, incoming_n, source, target, args) ->
 
 
 def plot_hop(patients: pd.DataFrame, source, target, args, out_path: Path) -> None:
+    """Where the handed-off patients land under the target model.
+
+    Only the composition bar is drawn: the correctness-transition 2x2 that used to
+    sit beside it is reported through the confident audit instead.
+    """
     import matplotlib
 
     matplotlib.use("Agg")
@@ -418,13 +423,12 @@ def plot_hop(patients: pd.DataFrame, source, target, args, out_path: Path) -> No
     t_correct = patients[f"{target}_correct"].to_numpy() == 1
     n = len(patients)
 
-    fig, axes = plt.subplots(1, 2, figsize=(13.0, 5.6))
+    fig = plt.figure(figsize=(7.4, 5.4))
     fig.patch.set_facecolor(SURFACE)
-
-    # left: where the handed-off patients land under the target model
-    ax = axes[0]
+    ax = fig.add_subplot(111)
     ax.set_facecolor(SURFACE)
-    left_cells = [
+
+    columns = [
         (f"{name(source)}\n(all LOW conf)", [
             ("right", int(s_correct.sum()), CELL_COLOURS["low-correct"]),
             ("wrong", int((~s_correct).sum()), CELL_COLOURS["low-incorrect"]),
@@ -436,7 +440,7 @@ def plot_hop(patients: pd.DataFrame, source, target, args, out_path: Path) -> No
             ("low & wrong", int((~became & ~t_correct).sum()), CELL_COLOURS["low-incorrect"]),
         ]),
     ]
-    for x, (_column_label, segments) in enumerate(left_cells):
+    for x, (_column_label, segments) in enumerate(columns):
         bottom = 0
         for label, value, colour in segments:
             if not value:
@@ -451,68 +455,28 @@ def plot_hop(patients: pd.DataFrame, source, target, args, out_path: Path) -> No
                 ax.text(x, bottom + value / 2.0, f"{label}\n{value}", ha="center",
                         va="center", fontsize=9.5, color=("#ffffff" if dark else INK))
             bottom += value
+
     ax.set_xticks([0, 1])
     ax.set_xlim(-0.5, 1.7)
-    ax.set_xticklabels([c[0] for c in left_cells], fontsize=11, color=INK)
+    ax.set_xticklabels([c[0] for c in columns], fontsize=11, color=INK)
     ax.set_ylabel("patients", fontsize=10.5, color=INK)
-    ax.set_title(f"the {n} patients {name(source)} could not call", fontsize=11.5,
-                 color=INK, pad=12)
     ax.tick_params(colors=MUTED, length=0)
     ax.grid(axis="y", color="#ececec", linewidth=1)
     ax.set_axisbelow(True)
     for spine in ax.spines.values():
         spine.set_visible(False)
 
-    # right: correctness transition 2x2
-    ax = axes[1]
-    ax.set_facecolor(SURFACE)
-    counts = np.array([
-        [int((s_correct & t_correct).sum()), int((s_correct & ~t_correct).sum())],
-        [int((~s_correct & t_correct).sum()), int((~s_correct & ~t_correct).sum())],
-    ], dtype=float)
-    vmax = counts.max() if counts.max() else 1.0
-    mesh = ax.pcolormesh(counts[::-1], cmap=plt.cm.Blues, vmin=0, vmax=vmax,
-                         edgecolors=SURFACE, linewidth=4)
-    notes = [["stayed right", "BROKEN"], ["RESCUED", "stayed wrong"]]
-    for row in range(2):
-        for col in range(2):
-            value = counts[row, col]
-            dark = value > 0.5 * vmax
-            colour = "#ffffff" if dark else INK
-            ax.text(col + 0.5, (1 - row) + 0.58, f"{int(value)}", ha="center", va="center",
-                    fontsize=26, fontweight="bold", color=colour)
-            ax.text(col + 0.5, (1 - row) + 0.32, notes[row][col], ha="center", va="center",
-                    fontsize=10, style="italic",
-                    color=("#eaeaea" if dark else MUTED))
-    ax.set_xticks([0.5, 1.5])
-    ax.set_yticks([0.5, 1.5])
-    ax.set_xticklabels([f"{name(target)} right", f"{name(target)} wrong"],
-                       fontsize=11, color=INK)
-    ax.set_yticklabels([f"{name(source)}\nwrong", f"{name(source)}\nright"],
-                       fontsize=11, color=INK)
-    ax.tick_params(length=0)
-    ax.xaxis.set_ticks_position("top")
-    ax.set_xlim(0, 2)
-    ax.set_ylim(0, 2)
-    for spine in ax.spines.values():
-        spine.set_visible(False)
-    cbar = fig.colorbar(mesh, ax=ax, fraction=0.045, pad=0.03)
-    cbar.ax.tick_params(labelsize=9, color=MUTED, labelcolor=MUTED)
-    cbar.outline.set_visible(False)
+    ax.set_title(
+        f"Handing the unsure patients from {name(source)} to {name(target)}",
+        fontsize=12.5, fontweight="bold", color=INK, pad=26,
+    )
+    ax.text(0.5, 1.015,
+            f"{n} handed on   -   {int(became.sum())} reach confidence "
+            f">= {args.hi:.2f} under {name(target)}",
+            transform=ax.transAxes, ha="center", fontsize=9.5, color=MUTED)
 
-    fig.text(0.5, 0.965,
-             f"Handing the unsure patients from {name(source)} to {name(target)}",
-             ha="center", fontsize=13.5, fontweight="bold", color=INK)
-    fig.text(0.5, 0.915,
-             f"{n} of the test half had {name(source)} confidence < {args.hi_source:.2f}"
-             f"   -   {int(became.sum())} reach confidence >= {args.hi:.2f} under "
-             f"{name(target)}   -   "
-             f"{int((~s_correct & t_correct).sum())} fixed / "
-             f"{int((s_correct & ~t_correct).sum())} broken",
-             ha="center", fontsize=9.5, color=MUTED)
-
-    fig.tight_layout(rect=[0, 0, 1, 0.88])
-    fig.savefig(out_path, dpi=150, facecolor=SURFACE)
+    fig.savefig(out_path, dpi=150, facecolor=SURFACE,
+                bbox_inches="tight", pad_inches=0.14)
     plt.close(fig)
 
 
@@ -573,7 +537,7 @@ HANDOFF_PATHS = {
 
 def main(argv: list | None = None) -> None:
     parser = build_parser(
-        "s13_modality_handoff",
+        "s10_modality_handoff",
         "Train MMSE / MRI / CSF on a 50-50 split and hand the patients one model is "
         "unsure about to the next.",
         ["mmse", "mri", "csf"],

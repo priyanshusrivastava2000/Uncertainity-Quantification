@@ -23,22 +23,22 @@ OUTPUT_ROOT = Path(
 BASELINE_DIR = OUTPUT_ROOT / "01_baseline_data"
 TRIMODAL_DIR = OUTPUT_ROOT / "02_trimodal_baseline"
 CONVERSION_DIR = OUTPUT_ROOT / "03_conversion_dataset"
-INDIVIDUAL_DIR = OUTPUT_ROOT / "04_individual_models"
+INDIVIDUAL_DIR = OUTPUT_ROOT / "06_individual_models"
+SELECTION_MATRIX_DIR = OUTPUT_ROOT / "08_selection_matrix"
 CROSS_VALIDATION_DIR = OUTPUT_ROOT / "09_cross_validation"
-BOUNDARY_DIR = OUTPUT_ROOT / "12_boundary_distance"
-HANDOFF_DIR = OUTPUT_ROOT / "13_modality_handoff"
+HANDOFF_DIR = OUTPUT_ROOT / "10_modality_handoff"
 # the mirror of the handoff: what the target model does to the patients the source
 # model was confident about and therefore kept
 CONFIDENT_AUDIT_DIR = HANDOFF_DIR / "confident_audit"
-FUSION_HANDOFF_DIR = OUTPUT_ROOT / "14_fusion_handoff"
+FUSION_HANDOFF_DIR = OUTPUT_ROOT / "11_fusion_handoff"
 
 STAGE_DIRS = (
     BASELINE_DIR,
     TRIMODAL_DIR,
     CONVERSION_DIR,
     INDIVIDUAL_DIR,
+    SELECTION_MATRIX_DIR,
     CROSS_VALIDATION_DIR,
-    BOUNDARY_DIR,
     HANDOFF_DIR,
     CONFIDENT_AUDIT_DIR,
     FUSION_HANDOFF_DIR,
@@ -60,9 +60,10 @@ SPLIT_SOURCE_CSV = CONVERSION_DIR / "mmse_conversion.csv"
 
 INDIVIDUAL_RESULTS_CSV = INDIVIDUAL_DIR / "individual_results.csv"
 
-BOUNDARY_DISTANCES_CSV = BOUNDARY_DIR / "boundary_distances.csv"
-BOUNDARY_DISTANCES_XLSX = BOUNDARY_DIR / "boundary_distances.xlsx"
-BOUNDARY_COMPARISON_PNG = BOUNDARY_DIR / "boundary_distance_comparison.png"
+SELECTION_MATRIX_CSV = SELECTION_MATRIX_DIR / "selection_matrix.csv"
+SELECTION_MATRIX_XLSX = SELECTION_MATRIX_DIR / "selection_matrix.xlsx"
+SELECTION_MATRIX_PNG = SELECTION_MATRIX_DIR / "selection_matrix.png"
+
 
 HANDOFF_SPLIT_CSV = HANDOFF_DIR / "handoff_split.csv"
 HANDOFF_ALL_PATIENTS_CSV = HANDOFF_DIR / "handoff_all_patients.csv"
@@ -101,10 +102,6 @@ def conversion_xlsx(modality: str) -> Path:
 
 def feature_selection_xlsx(model: str) -> Path:
     return INDIVIDUAL_DIR / f"{model}_feature_selection.xlsx"
-
-
-def confidence_bands_xlsx(model: str) -> Path:
-    return INDIVIDUAL_DIR / f"{model}_confidence_bands.xlsx"
 
 
 # every artefact is named for the pair it audits, so auditing a second pair adds to
