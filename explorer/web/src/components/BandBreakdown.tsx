@@ -59,10 +59,10 @@ function Facet({
 }) {
   return (
     <div>
-      <h4 className="text-xs font-semibold text-neutral-700 dark:text-neutral-300">
+      <h4 className="text-xs font-semibold text-neutral-700 dark:text-neutral-400">
         {facet.title}
       </h4>
-      <p className="mt-0.5 text-[11px] leading-snug text-neutral-500 dark:text-neutral-400">
+      <p className="mt-0.5 text-xs leading-snug text-neutral-500 dark:text-neutral-400">
         {facet.caption}
       </p>
       <div className="mt-3 h-56 w-full">
@@ -149,7 +149,7 @@ export function BandBreakdown({ models }: { models: BandModel[] }) {
             className="inline-block h-2.5 w-2.5 rounded-sm"
             style={{ background: OUTCOME_COLOR.correct }}
           />
-          <span className="text-neutral-700 dark:text-neutral-300">Correct</span>
+          <span className="text-neutral-700 dark:text-neutral-400">Correct</span>
         </li>
         <li className="flex items-center gap-2">
           <span
@@ -157,7 +157,7 @@ export function BandBreakdown({ models }: { models: BandModel[] }) {
             className="inline-block h-2.5 w-2.5 rounded-sm"
             style={{ background: OUTCOME_COLOR.incorrect }}
           />
-          <span className="text-neutral-700 dark:text-neutral-300">Incorrect</span>
+          <span className="text-neutral-700 dark:text-neutral-400">Incorrect</span>
         </li>
       </ul>
 
@@ -170,7 +170,7 @@ export function BandBreakdown({ models }: { models: BandModel[] }) {
       {/* The table view: the full band x outcome breakdown, and the number that matters. */}
       <table className="mt-8 w-full text-sm">
         <thead>
-          <tr className="border-b border-neutral-200 text-left text-[11px] uppercase tracking-wide text-neutral-500 dark:border-neutral-800">
+          <tr className="border-b border-neutral-200 text-left text-[11px] uppercase tracking-wide text-neutral-500 dark:text-neutral-400 dark:border-neutral-800">
             <th className="py-2 font-medium">Model</th>
             <th className="py-2 text-right font-medium">Confident</th>
             <th className="py-2 text-right font-medium">…of those, right</th>

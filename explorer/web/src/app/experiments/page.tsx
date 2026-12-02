@@ -35,7 +35,7 @@ export default function ExperimentsPage({
     <main className="mx-auto max-w-5xl px-6 py-14">
       <Link
         href="/"
-        className="text-xs text-neutral-500 underline underline-offset-2 hover:text-neutral-800 dark:text-neutral-400 dark:hover:text-neutral-200"
+        className="text-xs text-neutral-500 dark:text-neutral-400 underline underline-offset-2 hover:text-neutral-700 dark:hover:text-neutral-200"
       >
         ← Overview
       </Link>
@@ -43,13 +43,13 @@ export default function ExperimentsPage({
         <h1 className="text-2xl font-semibold tracking-tight">All experiments</h1>
         <p className="mt-2 max-w-2xl text-sm text-neutral-500 dark:text-neutral-400">
           Every variant across the three methods, three train/test splits and six seeds.{" "}
-          <span className="text-neutral-400 dark:text-neutral-500">AUC (full)</span> is the
+          <span className="text-neutral-500 dark:text-neutral-400">AUC (full)</span> is the
           MMSE+MRI+CSF model — the one every variant trains.
         </p>
       </header>
 
       <Suspense
-        fallback={<p className="mt-10 text-sm text-neutral-400">Reading the database&hellip;</p>}
+        fallback={<p className="mt-10 text-sm text-neutral-500 dark:text-neutral-400">Reading the database&hellip;</p>}
       >
         <Grid searchParams={searchParams} />
       </Suspense>
@@ -83,7 +83,7 @@ async function Grid({ searchParams }: { searchParams: SearchParams }) {
   return (
     <section className="mt-10">
       <ExperimentTable rows={rows} sort={sort} dir={dir} />
-      <p className="mt-4 text-xs text-neutral-400 dark:text-neutral-500">
+      <p className="mt-4 text-xs text-neutral-500 dark:text-neutral-400">
         {rows.length} variants
       </p>
     </section>

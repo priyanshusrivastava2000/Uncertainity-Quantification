@@ -11,7 +11,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 
 import { AucBlock } from "@/components/AucBlock";
-import { ConfidenceGrid } from "@/components/ConfidenceGrid";
+import { ConfidenceGrid, ConfidenceGridLegend } from "@/components/ConfidenceGrid";
 import { MethodTabs } from "@/components/MethodTabs";
 import { TestsSaved } from "@/components/TestsSaved";
 import { DatabaseMissingError } from "@/db/client";
@@ -34,13 +34,13 @@ export default function Home({ searchParams }: { searchParams: SearchParams }) {
         </div>
         <Link
           href="/experiments"
-          className="text-xs text-neutral-500 underline underline-offset-2 hover:text-neutral-800 dark:text-neutral-400 dark:hover:text-neutral-200"
+          className="text-xs text-neutral-500 dark:text-neutral-400 underline underline-offset-2 hover:text-neutral-700 dark:hover:text-neutral-200"
         >
           All 15 variants →
         </Link>
       </header>
 
-      <Suspense fallback={<p className="text-sm text-neutral-400">Loading&hellip;</p>}>
+      <Suspense fallback={<p className="text-sm text-neutral-500 dark:text-neutral-400">Loading&hellip;</p>}>
         <Tab searchParams={searchParams} />
       </Suspense>
     </main>
@@ -83,7 +83,7 @@ async function Tab({ searchParams }: { searchParams: SearchParams }) {
       <MethodTabs active={method} />
 
       <section className="mt-8 max-w-3xl">
-        <p className="text-sm leading-relaxed text-neutral-700 dark:text-neutral-300">
+        <p className="text-sm leading-relaxed text-neutral-700 dark:text-neutral-400">
           {summary.copy.blurb}
         </p>
         {summary.copy.note && (
@@ -91,7 +91,7 @@ async function Tab({ searchParams }: { searchParams: SearchParams }) {
             {summary.copy.note}
           </p>
         )}
-        <p className="mt-3 text-[11px] text-neutral-400 dark:text-neutral-500">
+        <p className="mt-3 text-xs text-neutral-500 dark:text-neutral-400">
           {seeds === 1
             ? `1 run · seed ${summary.variants[0]?.seed}`
             : `${seeds} runs · seeds ${summary.variants[0]?.seed}–${summary.variants[seeds - 1]?.seed}`}{" "}
@@ -121,15 +121,16 @@ async function Tab({ searchParams }: { searchParams: SearchParams }) {
         <Block
           key={h.hierarchy}
           title={HIERARCHY_LABEL[h.hierarchy as HierarchyName]}
-          note={`${h.stages.map((s) => s.model).join(" → ")} · hover a cell for the stable/converter split`}
+          note={h.stages.map((s) => s.model).join(" → ")}
         >
-          <div className="grid gap-6 sm:grid-cols-3">
+          <ConfidenceGridLegend />
+          <div className="mt-5 grid gap-x-8 gap-y-6 sm:grid-cols-3">
             {h.stages.map((stage) => (
               <div key={stage.hop}>
-                <h4 className="text-xs font-semibold text-neutral-700 dark:text-neutral-300">
+                <h4 className="text-xs font-semibold text-neutral-700 dark:text-neutral-400">
                   Hop {stage.hop}: {stage.model}
                 </h4>
-                <p className="mt-0.5 mb-3 text-[11px] text-neutral-400 dark:text-neutral-500">
+                <p className="mt-0.5 mb-3 text-xs text-neutral-500 dark:text-neutral-400">
                   {Number.isInteger(stage.incoming.mean)
                     ? stage.incoming.mean
                     : stage.incoming.mean.toFixed(1)}{" "}
@@ -162,7 +163,7 @@ function Block({
     <section className="mt-12">
       <h2 className="text-sm font-semibold">{title}</h2>
       {note && (
-        <p className="mt-1 max-w-2xl text-[11px] leading-snug text-neutral-400 dark:text-neutral-500">
+        <p className="mt-1 max-w-2xl text-xs leading-snug text-neutral-500 dark:text-neutral-400">
           {note}
         </p>
       )}

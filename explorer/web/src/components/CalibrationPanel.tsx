@@ -32,7 +32,7 @@ export function CalibrationPanel({ rows }: { rows: Calibration[] }) {
     <div className="overflow-x-auto">
       <table className="w-full text-sm">
         <thead>
-          <tr className="border-b border-neutral-200 text-[11px] uppercase tracking-wide text-neutral-500 dark:border-neutral-800">
+          <tr className="border-b border-neutral-200 text-[11px] uppercase tracking-wide text-neutral-500 dark:text-neutral-400 dark:border-neutral-800">
             <th className="py-2 text-left font-medium">Model</th>
             {METRICS.map((metric) => (
               <th key={metric.key} className="py-2 text-right font-medium">
@@ -59,10 +59,10 @@ export function CalibrationPanel({ rows }: { rows: Calibration[] }) {
 
                 return (
                   <td key={metric.key} className="py-2 text-right tabular-nums">
-                    <span className="text-neutral-400 dark:text-neutral-500">
+                    <span className="text-neutral-500 dark:text-neutral-400">
                       {fmt(before, 3)}
                     </span>
-                    <span aria-hidden className="mx-1 text-neutral-300 dark:text-neutral-700">
+                    <span aria-hidden className="mx-1 text-neutral-500 dark:text-neutral-400">
                       →
                     </span>
                     <span
@@ -90,7 +90,7 @@ export function CalibrationPanel({ rows }: { rows: Calibration[] }) {
           ))}
         </tbody>
       </table>
-      <p className="mt-2 text-[11px] text-neutral-400 dark:text-neutral-500">
+      <p className="mt-2 text-xs text-neutral-500 dark:text-neutral-400">
         Uncalibrated → calibrated. Brier and log loss: lower is better. Slope targets 1.0,
         intercept 0.0.
       </p>

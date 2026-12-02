@@ -24,12 +24,12 @@ export default function ExperimentPage({ params }: { params: Params }) {
     <main className="mx-auto max-w-5xl px-6 py-14">
       <Link
         href="/"
-        className="text-xs text-neutral-500 underline underline-offset-2 hover:text-neutral-800 dark:text-neutral-400 dark:hover:text-neutral-200"
+        className="text-xs text-neutral-500 dark:text-neutral-400 underline underline-offset-2 hover:text-neutral-700 dark:hover:text-neutral-200"
       >
         ← All experiments
       </Link>
       <Suspense
-        fallback={<p className="mt-12 text-sm text-neutral-400">Loading&hellip;</p>}
+        fallback={<p className="mt-12 text-sm text-neutral-500 dark:text-neutral-400">Loading&hellip;</p>}
       >
         <Detail params={params} />
       </Suspense>
@@ -69,7 +69,7 @@ async function Detail({ params }: { params: Params }) {
             {experiment.method} · {experiment.trainSplit} split · seed {experiment.seed} ·{" "}
             {experiment.testN} test subjects
           </p>
-          <p className="mt-1 font-mono text-[11px] text-neutral-400 dark:text-neutral-600">
+          <p className="mt-1 font-mono text-xs text-neutral-500 dark:text-neutral-400">
             outputs/{experiment.sourceDir}
           </p>
         </div>
@@ -77,7 +77,7 @@ async function Detail({ params }: { params: Params }) {
           {prevId !== null && (
             <Link
               href={`/experiments/${prevId}`}
-              className="text-neutral-500 underline underline-offset-2 hover:text-neutral-800 dark:text-neutral-400"
+              className="text-neutral-500 dark:text-neutral-400 underline underline-offset-2 hover:text-neutral-700 dark:hover:text-neutral-200"
             >
               ← previous
             </Link>
@@ -85,7 +85,7 @@ async function Detail({ params }: { params: Params }) {
           {nextId !== null && (
             <Link
               href={`/experiments/${nextId}`}
-              className="text-neutral-500 underline underline-offset-2 hover:text-neutral-800 dark:text-neutral-400"
+              className="text-neutral-500 dark:text-neutral-400 underline underline-offset-2 hover:text-neutral-700 dark:hover:text-neutral-200"
             >
               next →
             </Link>
@@ -124,12 +124,12 @@ async function Detail({ params }: { params: Params }) {
         <div className="grid gap-8 sm:grid-cols-2">
           {routing.map((h) => (
             <div key={h.hierarchy}>
-              <h4 className="text-xs font-semibold capitalize text-neutral-700 dark:text-neutral-300">
+              <h4 className="text-xs font-semibold capitalize text-neutral-700 dark:text-neutral-400">
                 {h.hierarchy} hierarchy
               </h4>
               <table className="mt-3 w-full text-sm">
                 <thead>
-                  <tr className="border-b border-neutral-200 text-[11px] uppercase tracking-wide text-neutral-500 dark:border-neutral-800">
+                  <tr className="border-b border-neutral-200 text-[11px] uppercase tracking-wide text-neutral-500 dark:text-neutral-400 dark:border-neutral-800">
                     <th className="py-2 text-left font-medium">Hop</th>
                     <th className="py-2 text-left font-medium">Decided by</th>
                     <th className="py-2 text-right font-medium">Right</th>
@@ -179,7 +179,7 @@ function Section({
     <section className="mt-12">
       <h2 className="text-sm font-semibold">{title}</h2>
       {note && (
-        <p className="mt-1 max-w-2xl text-[11px] leading-snug text-neutral-400 dark:text-neutral-500">
+        <p className="mt-1 max-w-2xl text-xs leading-snug text-neutral-500 dark:text-neutral-400">
           {note}
         </p>
       )}

@@ -29,11 +29,11 @@ export function AucBlock({ rows }: { rows: AucRow[] }) {
     <div className="viz-root">
       <table className="w-full text-sm">
         <thead>
-          <tr className="border-b border-neutral-200 text-[11px] uppercase tracking-wide text-neutral-500 dark:border-neutral-800">
+          <tr className="border-b border-neutral-200 text-[11px] uppercase tracking-wide text-neutral-500 dark:text-neutral-400 dark:border-neutral-800">
             <th className="py-2 text-left font-medium">Model</th>
             <th className="py-2 pl-4 text-left font-medium">
               AUC{" "}
-              <span className="normal-case tracking-normal text-neutral-400">
+              <span className="normal-case tracking-normal text-neutral-500 dark:text-neutral-400">
                 (0.5 = chance)
               </span>
             </th>
@@ -96,14 +96,14 @@ export function AucBlock({ rows }: { rows: AucRow[] }) {
                 {row.n > 1 ? (
                   `${row.min.toFixed(3)}–${row.max.toFixed(3)}`
                 ) : (
-                  <span className="text-neutral-400 dark:text-neutral-600">1 seed</span>
+                  <span className="text-neutral-500 dark:text-neutral-400">1 seed</span>
                 )}
               </td>
             </tr>
           ))}
         </tbody>
       </table>
-      <p className="mt-2 text-[11px] text-neutral-400 dark:text-neutral-500">
+      <p className="mt-2 text-xs text-neutral-500 dark:text-neutral-400">
         {seeds > 1
           ? `Mean of ${seeds} seeds; the line marks the lowest and highest observed. Bars start at 0.5.`
           : "A single run at this split, so no seed range to report. Bars start at 0.5."}

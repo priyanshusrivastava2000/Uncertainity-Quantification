@@ -47,7 +47,7 @@ export function TestsSaved({ rows }: { rows: TestsSavedRow[] }) {
               </span>
             </p>
             <div
-              className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-neutral-150 dark:bg-neutral-800"
+              className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-neutral-200 dark:bg-neutral-800"
               aria-hidden
             >
               <div
@@ -58,13 +58,13 @@ export function TestsSaved({ rows }: { rows: TestsSavedRow[] }) {
             <p className="mt-2 text-xs text-neutral-500 dark:text-neutral-400">
               {(share * 100).toFixed(1)}% of the maximum
               {row.saved.n > 1 && (
-                <span className="text-neutral-400 dark:text-neutral-500">
+                <span className="text-neutral-500 dark:text-neutral-400">
                   {" "}
                   · {row.saved.min}–{row.saved.max} across {row.saved.n} seeds
                 </span>
               )}
             </p>
-            <p className="mt-3 border-t border-neutral-100 pt-2 text-xs text-neutral-500 dark:border-neutral-900 dark:text-neutral-400">
+            <p className="mt-3 border-t border-neutral-100 pt-2 text-xs text-neutral-500 dark:text-neutral-400 dark:border-neutral-900">
               <span className="tabular-nums font-medium text-neutral-700 dark:text-neutral-200">
                 {round(row.confidentlyWrong.mean)}
               </span>{" "}

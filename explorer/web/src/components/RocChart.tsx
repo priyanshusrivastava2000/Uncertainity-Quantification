@@ -146,7 +146,7 @@ export function RocChart({ curves }: { curves: RocCurve[] }) {
               className="inline-block h-0.5 w-4 rounded-full"
               style={{ background: seriesColor(curve.name) }}
             />
-            <span className="text-neutral-700 dark:text-neutral-300">{curve.name}</span>
+            <span className="text-neutral-700 dark:text-neutral-400">{curve.name}</span>
             <span className="tabular-nums text-neutral-500 dark:text-neutral-400">
               {curve.auc.toFixed(3)}
             </span>

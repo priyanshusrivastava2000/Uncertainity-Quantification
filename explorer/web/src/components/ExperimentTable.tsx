@@ -48,7 +48,7 @@ export function sortExperiments(
 }
 
 const METHOD_STYLE: Record<ExperimentRow["method"], string> = {
-  baseline: "bg-neutral-100 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300",
+  baseline: "bg-neutral-100 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-400",
   corrected: "bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300",
   calibrated: "bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-300",
 };
@@ -99,7 +99,7 @@ export function ExperimentTable({
   return (
     <table className="w-full text-sm">
       <thead>
-        <tr className="border-b border-neutral-200 text-[11px] uppercase tracking-wide text-neutral-500 dark:border-neutral-800">
+        <tr className="border-b border-neutral-200 text-[11px] uppercase tracking-wide text-neutral-500 dark:text-neutral-400 dark:border-neutral-800">
           <SortHeader label="Method" sortKey="method" active={sort} dir={dir} />
           <SortHeader label="Split" sortKey="split" active={sort} dir={dir} />
           <SortHeader label="Seed" sortKey="seed" active={sort} dir={dir} />

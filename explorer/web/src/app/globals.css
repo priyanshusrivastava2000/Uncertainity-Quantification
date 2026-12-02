@@ -1,6 +1,39 @@
 @import "tailwindcss";
 
 /*
+ * Make Tailwind's `dark:` variant obey the theme toggle as well as the OS.
+ *
+ * By default `dark:` is a bare prefers-color-scheme query, so flipping
+ * data-theme would swap the CSS custom properties below while leaving every
+ * `dark:` utility on the OS setting — half the page in each theme. This
+ * mirrors the token scoping exactly: the media query covers the OS, the
+ * data-theme scope overrides it in both directions.
+ */
+@custom-variant dark {
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme="light"]), :root:not([data-theme="light"]) *) {
+      @slot;
+    }
+  }
+  &:where(:root[data-theme="dark"], :root[data-theme="dark"] *) {
+    @slot;
+  }
+}
+
+/* Native controls, scrollbars and form widgets follow the chosen theme too. */
+:root {
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+/*
  * Chart tokens.
  *
  * Categorical slots 1-5 in their validated order (blue, orange, aqua, yellow,
@@ -28,17 +61,30 @@
   --status-good: #0ca30c;
   --status-critical: #d03b3b;
 
-  /* Sequential blue, light->dark: magnitude inside a 2x2 grid cell. */
+  /*
+   * Sequential blue for magnitude inside a 2x2 cell — a heatmap ramp, so it
+   * runs the full range from near-surface to deep blue rather than staying
+   * pale. Ink switches to white at step 4, where the fill is dark enough to
+   * carry it: every step/ink pairing below is measured, not assumed.
+   *
+   *   step 1 #e8f1fd dark  17.28:1      step 4 #256abf white  5.39:1
+   *   step 2 #b7d3f6 dark  12.80:1      step 5 #104281 white  9.91:1
+   *   step 3 #6da7ec dark   7.86:1
+   *
+   * An earlier attempt flipped to white on #5598e7, which measures 2.99:1 —
+   * below the floor, on the number the cell exists to show.
+   */
   --seq-1: #e8f1fd;
-  --seq-2: #cde2fb;
-  --seq-3: #9ec5f4;
-  --seq-4: #5598e7;
-  --seq-5: #2a78d6;
+  --seq-2: #b7d3f6;
+  --seq-3: #6da7ec;
+  --seq-4: #256abf;
+  --seq-5: #104281;
   --seq-ink-1: #0b0b0b;
   --seq-ink-2: #0b0b0b;
   --seq-ink-3: #0b0b0b;
   --seq-ink-4: #ffffff;
   --seq-ink-5: #ffffff;
+  --matrix-line: #7ea8d4;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -57,17 +103,23 @@
     --series-4: #c98500;
     --series-5: #d55181;
 
-    /* On a dark surface the ramp runs the other way: near-zero recedes. */
-    --seq-1: #11243a;
+    /*
+     * On a dark surface the ramp runs the other way: near-zero recedes toward
+     * the surface, high values come forward. Measured the same way —
+     *   1 #14202e white 16.46  ·  2 #104281 white 9.91  ·  3 #1c5cab white 6.63
+     *   4 #5598e7 dark   6.59  ·  5 #9ec5f4 dark  11.01
+     */
+    --seq-1: #14202e;
     --seq-2: #104281;
-    --seq-3: #184f95;
-    --seq-4: #2a78d6;
-    --seq-5: #86b6ef;
-    --seq-ink-1: #c3c2b7;
-    --seq-ink-2: #f0efec;
-    --seq-ink-3: #f0efec;
-    --seq-ink-4: #ffffff;
+    --seq-3: #1c5cab;
+    --seq-4: #5598e7;
+    --seq-5: #9ec5f4;
+    --seq-ink-1: #ffffff;
+    --seq-ink-2: #ffffff;
+    --seq-ink-3: #ffffff;
+    --seq-ink-4: #0b0b0b;
     --seq-ink-5: #0b0b0b;
+    --matrix-line: #4a6b90;
   }
 }
 
@@ -86,15 +138,21 @@
   --series-4: #c98500;
   --series-5: #d55181;
 
-  /* On a dark surface the ramp runs the other way: near-zero recedes. */
-  --seq-1: #11243a;
+    /*
+   * On a dark surface the ramp runs the other way: near-zero recedes toward
+   * the surface, high values come forward. Measured the same way —
+   *   1 #14202e white 16.46  ·  2 #104281 white 9.91  ·  3 #1c5cab white 6.63
+   *   4 #5598e7 dark   6.59  ·  5 #9ec5f4 dark  11.01
+   */
+  --seq-1: #14202e;
   --seq-2: #104281;
-  --seq-3: #184f95;
-  --seq-4: #2a78d6;
-  --seq-5: #86b6ef;
-  --seq-ink-1: #c3c2b7;
-  --seq-ink-2: #f0efec;
-  --seq-ink-3: #f0efec;
-  --seq-ink-4: #ffffff;
+  --seq-3: #1c5cab;
+  --seq-4: #5598e7;
+  --seq-5: #9ec5f4;
+  --seq-ink-1: #ffffff;
+  --seq-ink-2: #ffffff;
+  --seq-ink-3: #ffffff;
+  --seq-ink-4: #0b0b0b;
   --seq-ink-5: #0b0b0b;
+  --matrix-line: #4a6b90;
 }
