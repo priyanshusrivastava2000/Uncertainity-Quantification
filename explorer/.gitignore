@@ -1,0 +1,30 @@
+# ---------------------------------------------------------------------------
+# ADNI Explorer
+#
+# The repository root .gitignore already covers __pycache__, data/ (which
+# matches explorer/data/ and so the SQLite database), build/ and dist/.
+# What follows is the Node/Next.js side, which the root file knows nothing of.
+# ---------------------------------------------------------------------------
+node_modules/
+.next/
+out/
+.turbo/
+*.tsbuildinfo
+next-env.d.ts
+
+# Playwright
+/web/test-results/
+/web/playwright-report/
+/web/blob-report/
+/web/.playwright/
+
+# Local environment
+.env
+.env.local
+.env*.local
+
+# Belt and braces: never commit the database, wherever it is written.
+*.db
+*.db-journal
+*.db-wal
+*.db-shm

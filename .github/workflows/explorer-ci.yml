@@ -1,0 +1,107 @@
+name: explorer-ci
+
+# Scoped to explorer/** so the dissertation pipeline's own `ci.yml` and this
+# workflow can never break each other. `master` is this repo's default branch.
+on:
+  push:
+    branches: [master, main, "feature/adni-explorer"]
+    paths:
+      - "explorer/**"
+      - ".github/workflows/explorer-ci.yml"
+  pull_request:
+    paths:
+      - "explorer/**"
+      - ".github/workflows/explorer-ci.yml"
+
+defaults:
+  run:
+    working-directory: explorer
+
+jobs:
+  loader:
+    name: loader (pytest)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: explorer/loader/requirements.txt
+
+      - name: Install
+        run: python -m pip install --upgrade pip -r loader/requirements.txt
+
+      - name: Compile
+        run: python -m compileall -q loader
+
+      - name: Schema is valid SQLite
+        run: |
+          python - <<'PY'
+          import sqlite3
+          sql = open("loader/schema.sql").read()
+          con = sqlite3.connect(":memory:")
+          con.executescript(sql)
+          names = {r[0] for r in con.execute(
+              "SELECT name FROM sqlite_master WHERE type='table'")}
+          expected = {"experiments", "models", "predictions",
+                      "routing", "roc_points", "calibration"}
+          assert names == expected, f"tables differ: {names ^ expected}"
+          print(f"{len(names)} tables created cleanly")
+          PY
+
+      # CI has no access to outputs/ (it is gitignored) and must never be given
+      # it: every fixture here is synthetic. See explorer/CLAUDE.md.
+      - name: pytest
+        run: |
+          if [ -d loader/tests ]; then
+            python -m pytest loader/tests -q
+          else
+            echo "no loader/tests yet - skipping"
+          fi
+
+  web:
+    name: web (typecheck, vitest, playwright)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Is there a web app yet?
+        id: check
+        run: |
+          if [ -f web/package.json ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "explorer/web not scaffolded yet - skipping"
+          fi
+
+      - uses: actions/setup-node@v4
+        if: steps.check.outputs.exists == 'true'
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: explorer/web/package-lock.json
+
+      - name: Install
+        if: steps.check.outputs.exists == 'true'
+        run: npm ci
+        working-directory: explorer/web
+
+      - name: Typecheck
+        if: steps.check.outputs.exists == 'true'
+        run: npm run typecheck
+        working-directory: explorer/web
+
+      - name: Vitest
+        if: steps.check.outputs.exists == 'true'
+        run: npm run test -- --run
+        working-directory: explorer/web
+
+      - name: Playwright
+        if: steps.check.outputs.exists == 'true'
+        run: |
+          npx playwright install --with-deps chromium
+          npm run test:e2e
+        working-directory: explorer/web

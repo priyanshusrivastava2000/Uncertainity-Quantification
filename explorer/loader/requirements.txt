@@ -1,0 +1,5 @@
+# Loader-only dependencies. Deliberately separate from the repo-root
+# requirements.txt / pyproject.toml: the explorer must not add dependencies to
+# the published `adniuq` pipeline package.
+pandas>=2.0
+pytest>=8.0
