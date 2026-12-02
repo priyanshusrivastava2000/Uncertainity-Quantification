@@ -58,12 +58,15 @@ function SortHeader({
   sortKey,
   active,
   dir,
+  basePath,
   align = "left",
 }: {
   label: string;
   sortKey: SortKey;
   active: SortKey;
   dir: "asc" | "desc";
+  /** The route this table is rendered on, so sort links stay on it. */
+  basePath: string;
   align?: "left" | "right";
 }) {
   const isActive = active === sortKey;
@@ -71,7 +74,7 @@ function SortHeader({
   return (
     <th className={`py-2 font-medium ${align === "right" ? "text-right" : "text-left"}`}>
       <Link
-        href={`/?sort=${sortKey}&dir=${nextDir}`}
+        href={`${basePath}?sort=${sortKey}&dir=${nextDir}`}
         className="inline-flex items-center gap-1 hover:text-neutral-900 dark:hover:text-neutral-100"
         aria-sort={isActive ? (dir === "asc" ? "ascending" : "descending") : "none"}
       >
@@ -88,10 +91,12 @@ export function ExperimentTable({
   rows,
   sort,
   dir,
+  basePath = "/experiments",
 }: {
   rows: ExperimentRow[];
   sort: SortKey;
   dir: "asc" | "desc";
+  basePath?: string;
 }) {
   const sorted = sortExperiments(rows, sort, dir);
   const bestAuc = Math.max(...rows.map((r) => r.headlineAuc ?? 0));
@@ -100,11 +105,11 @@ export function ExperimentTable({
     <table className="w-full text-sm">
       <thead>
         <tr className="border-b border-neutral-200 text-[11px] uppercase tracking-wide text-neutral-500 dark:text-neutral-400 dark:border-neutral-800">
-          <SortHeader label="Method" sortKey="method" active={sort} dir={dir} />
-          <SortHeader label="Split" sortKey="split" active={sort} dir={dir} />
-          <SortHeader label="Seed" sortKey="seed" active={sort} dir={dir} />
+          <SortHeader label="Method" sortKey="method" active={sort} dir={dir} basePath={basePath} />
+          <SortHeader label="Split" sortKey="split" active={sort} dir={dir} basePath={basePath} />
+          <SortHeader label="Seed" sortKey="seed" active={sort} dir={dir} basePath={basePath} />
           <th className="py-2 text-right font-medium">Test n</th>
-          <SortHeader label="AUC (full)" sortKey="auc" active={sort} dir={dir} align="right" />
+          <SortHeader label="AUC (full)" sortKey="auc" active={sort} dir={dir} basePath={basePath} align="right" />
           <th className="py-2 text-right font-medium">Best model</th>
         </tr>
       </thead>

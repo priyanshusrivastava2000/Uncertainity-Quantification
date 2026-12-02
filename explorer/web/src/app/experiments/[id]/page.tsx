@@ -22,12 +22,25 @@ type Params = Promise<{ id: string }>;
 export default function ExperimentPage({ params }: { params: Params }) {
   return (
     <main className="mx-auto max-w-5xl px-6 py-14">
-      <Link
-        href="/"
-        className="text-xs text-neutral-500 dark:text-neutral-400 underline underline-offset-2 hover:text-neutral-700 dark:hover:text-neutral-200"
-      >
-        ← All experiments
-      </Link>
+      {/* The index, not the overview: this label used to point at "/" from when
+          the table was the homepage. */}
+      <nav className="flex items-center gap-3 text-xs">
+        <Link
+          href="/experiments"
+          className="text-neutral-500 dark:text-neutral-400 underline underline-offset-2 hover:text-neutral-700 dark:hover:text-neutral-200"
+        >
+          ← All experiments
+        </Link>
+        <span aria-hidden className="text-neutral-300 dark:text-neutral-700">
+          ·
+        </span>
+        <Link
+          href="/"
+          className="text-neutral-500 dark:text-neutral-400 underline underline-offset-2 hover:text-neutral-700 dark:hover:text-neutral-200"
+        >
+          Overview
+        </Link>
+      </nav>
       <Suspense
         fallback={<p className="mt-12 text-sm text-neutral-500 dark:text-neutral-400">Loading&hellip;</p>}
       >
