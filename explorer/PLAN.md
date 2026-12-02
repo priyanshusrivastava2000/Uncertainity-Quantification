@@ -47,7 +47,7 @@ It must therefore produce, as first-class deliverables:
 | sqlite3 (CLI 3.54.0 + Python stdlib) | ✅ available |
 | git 2.54.0 | ✅ available |
 | Xcode Command Line Tools | ✅ available |
-| **Node / npm / pnpm** | ❌ **missing** |
+| **Node 24.23.0 LTS / npm 11.21.3** | ✅ installed 2 Dec (§9.1) |
 | **Docker** | ❌ missing |
 | **PostgreSQL / psql** | ❌ missing |
 | Homebrew, nvm, volta, asdf | ❌ missing |
@@ -315,7 +315,7 @@ Uncertainity-Quantification/            # public · default branch: master
 
 | # | Item | Status |
 |---|---|---|
-| 9.1 | **How to obtain Node** (§2.3) | ✅ **Resolved 2 Dec:** option (a), official tarball into `~/.local`. No admin rights, reversible. |
+| 9.1 | **How to obtain Node** (§2.3) | ✅ **Done 2 Dec:** option (a). Node **24.23.0 LTS** (Krypton) tarball → `~/.local/node-v24.23.0-darwin-arm64`, symlinked `~/.local/node`, on `PATH` via `~/.zshrc`. SHA-256 verified. Chose 24 over the newest LTS (26.14.0) for settled Next.js support; `explorer-ci.yml` pins the same major. Undo: delete the `.zshrc` block and `rm -rf ~/.local/node*`. |
 | 9.2 | Keeping `explorer/loader/schema.sql` and Drizzle migrations in sync — one source or two? | **Still open.** Decide at step 3. Leaning: Drizzle is the source of truth and `schema.sql` is generated from it by `drizzle-kit`, with a CI check that the committed file matches. |
 | 9.3 | **ADNI data use agreement** — `rid` is a subject identifier. | ✅ **Resolved 2 Dec, premise changed:** the repo is **public**, so "stays private" no longer applies. Rule is now *RIDs never leave this machine* — db gitignored, fixtures synthetic, subject screens local-only, no RID screenshots. See §2.5. |
 | 9.4 | `outputs/14_robustness/` as a fifth screen | Stretch |
@@ -332,7 +332,7 @@ Full scope, nothing cut, in the order that keeps the project shippable at every 
 | Order | Work | Done when |
 |---|---|---|
 | 0 | Branch `feature/adni-explorer`; move the scaffold to `explorer/`; add `explorer-ci.yml` | ✅ **done 2 Dec** |
-| 1 | Install Node per §9.1 (tarball → `~/.local`) | `node -v` works |
+| 1 | Install Node per §9.1 (tarball → `~/.local`) | ✅ **done 2 Dec** — `node -v` → v24.23.0 |
 | 2 | SQLite schema + `loader/load.py` + pytest | §5.2 verification gate passes |
 | 3 | Next.js + tRPC + Drizzle scaffold, one health procedure | page renders, procedure returns |
 | 4 | `experiments.list`/`.get` + grid + detail | a variant can be clicked and read |
