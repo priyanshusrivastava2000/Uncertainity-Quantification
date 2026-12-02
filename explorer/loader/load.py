@@ -31,7 +31,12 @@ REPO_ROOT = EXPLORER_DIR.parent
 
 DEFAULT_SOURCE = REPO_ROOT / "outputs"
 DEFAULT_DB = EXPLORER_DIR / "data" / "adni.db"
-SCHEMA_SQL = LOADER_DIR / "schema.sql"
+
+# The schema lives in exactly one place: the SQL that drizzle-kit generates from
+# web/src/db/schema.ts (PLAN.md §9.2). There is no second hand-written
+# schema.sql for this loader, because two copies of a schema drift. Applying the
+# generated file needs no Node — just the committed .sql.
+MIGRATIONS_DIR = EXPLORER_DIR / "web" / "src" / "db" / "migrations"
 
 SOURCE_GLOB = "13_fixed_split*"
 
@@ -276,8 +281,28 @@ def _rows(frame: pd.DataFrame, columns: list[str], experiment_id: int) -> list[t
     ]
 
 
+def migration_files() -> list[Path]:
+    """The generated migrations, in the order drizzle-kit numbers them."""
+    if not MIGRATIONS_DIR.is_dir():
+        raise LoaderError(
+            f"no migrations directory at {MIGRATIONS_DIR}. The schema is generated "
+            "from web/src/db/schema.ts — run `npm run db:generate` in explorer/web."
+        )
+    files = sorted(MIGRATIONS_DIR.glob("*.sql"))
+    if not files:
+        raise LoaderError(f"no .sql migrations in {MIGRATIONS_DIR}")
+    return files
+
+
 def create_schema(conn: sqlite3.Connection) -> None:
-    conn.executescript(SCHEMA_SQL.read_text())
+    """Apply every generated migration in order.
+
+    `--> statement-breakpoint` is a SQL comment, so executescript handles the
+    files as drizzle-kit writes them, with no parsing on our side.
+    """
+    conn.executescript("PRAGMA journal_mode = WAL;")
+    for path in migration_files():
+        conn.executescript(path.read_text())
 
 
 def _read_optional(path: Path) -> pd.DataFrame | None:
@@ -400,6 +425,11 @@ def load_variant(
 def load_all(source: Path, db_path: Path, *, fresh: bool = True) -> list[Variant]:
     variants = discover_variants(source)
     db_path.parent.mkdir(parents=True, exist_ok=True)
+    if fresh:
+        # The generated migrations are CREATE-only, so a rebuild starts from no
+        # file at all rather than from DROP TABLE statements.
+        for suffix in ("", "-wal", "-shm"):
+            db_path.with_name(db_path.name + suffix).unlink(missing_ok=True)
     conn = sqlite3.connect(db_path)
     try:
         conn.execute("PRAGMA foreign_keys = ON")

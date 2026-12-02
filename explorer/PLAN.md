@@ -73,10 +73,19 @@ substituting a Python-rendered UI would defeat the purpose of the exercise. Opti
 
 ### 2.4 Final stack (assuming 2.3a)
 ```
-Next.js (App Router) · TypeScript · Tailwind · tRPC · Drizzle (better-sqlite3) · Recharts
-Vitest · Playwright · GitHub Actions
+Next.js 16.4.6 (App Router) · React 19.3 · TypeScript 5 · Tailwind 4.3 · tRPC 11.35
+Drizzle 0.45 (better-sqlite3 13.2) · Zod 4 · superjson · Recharts 3.11
+Vitest 5 · Playwright · GitHub Actions
 Python 3.14 + pandas + stdlib sqlite3  (loader only — never a running service)
 ```
+Installed 2 Dec. Three things the scaffold forced:
+- **`@types/node` was pinned to `^20`** by `create-next-app` while this machine runs Node 24, which
+  Vitest 5 rejects. Corrected to `^24` rather than installed with `--legacy-peer-deps`.
+- **tRPC's packages pin each other to an exact version,** so `@trpc/*` are all pinned to 11.35.2.
+  `@trpc/react-query` is *not* used; `@trpc/tanstack-react-query` is the current integration.
+- **Next 16 enables Cache Components,** which forbids `export const dynamic = "force-dynamic"`.
+  Database reads are marked dynamic with `await connection()` behind a `<Suspense>` boundary
+  instead — which is the better shape anyway: the shell is static, the rows stream in.
 One process, one database file. No containers, no separate API service.
 
 ### 2.5 Decision: a branch on the dissertation repo, not a new repository
@@ -183,8 +192,7 @@ it came from. **This is a talking point for the presentation, not an oversight.*
 
 ### 4.3 Migrations
 Drizzle Kit, versioned under `explorer/web/src/db/migrations/`. The first migration creates all six tables.
-`explorer/loader/schema.sql` is the standalone equivalent so the loader can build the database without Node.
-**These two must be kept in sync — see §9.2.**
+The Python loader applies those same generated `.sql` files, so there is **no** second `schema.sql` — see §9.2. Applying them needs no Node, only the committed SQL. Because the generated migrations are CREATE-only, a rebuild starts by deleting the database file rather than by running `DROP TABLE`.
 
 ---
 
@@ -230,7 +238,11 @@ This gate is what proves the unpivot is correct, and it is cheap and worth showi
 
 ## 6. Backend — tRPC inside Next.js route handlers
 
-No separate service. Zod schemas shared between client and server.
+No separate service. Zod schemas shared between client and server. The SQLite handle is opened
+`readonly` with `fileMustExist` and `query_only`: the app physically cannot write to the database
+the loader built, and a missing database raises a "run the loader" error rather than returning no
+rows. Server Components call procedures in-process via `createCallerFactory`; the single
+`/api/trpc/[trpc]` route handler exists only for Client Components (§7.2).
 
 | Procedure | Input | Returns |
 |---|---|---|
@@ -302,7 +314,7 @@ Uncertainity-Quantification/            # public · default branch: master
     │   ├── src/server/routers/{experiments,roc,confidence,compare,subjects}.ts
     │   ├── src/db/{schema.ts,migrations/}
     │   └── src/components/
-    ├── loader/{load.py,schema.sql,tests/}
+    ├── loader/{load.py,verify.py,tests/}   # no schema.sql — see §9.2
     ├── data/adni.db                     # gitignored; loader mkdir -p's it
     ├── .gitignore                       # Node/Next additions only
     ├── CLAUDE.md
@@ -326,7 +338,7 @@ Uncertainity-Quantification/            # public · default branch: master
 | # | Item | Status |
 |---|---|---|
 | 9.1 | **How to obtain Node** (§2.3) | ✅ **Done 2 Dec:** option (a). Node **24.23.0 LTS** (Krypton) tarball → `~/.local/node-v24.23.0-darwin-arm64`, symlinked `~/.local/node`, on `PATH` via `~/.zshrc`. SHA-256 verified. Chose 24 over the newest LTS (26.14.0) for settled Next.js support; `explorer-ci.yml` pins the same major. Undo: delete the `.zshrc` block and `rm -rf ~/.local/node*`. |
-| 9.2 | Keeping `explorer/loader/schema.sql` and Drizzle migrations in sync — one source or two? | **Still open.** Decide at step 3. Leaning: Drizzle is the source of truth and `schema.sql` is generated from it by `drizzle-kit`, with a CI check that the committed file matches. |
+| 9.2 | Keeping `explorer/loader/schema.sql` and Drizzle migrations in sync — one source or two? | ✅ **Resolved 2 Dec — the duplication is gone, not policed.** `explorer/loader/schema.sql` is **deleted**. `web/src/db/schema.ts` is the single source of truth; `drizzle-kit generate` writes `web/src/db/migrations/*.sql`, and `load.py` applies that same committed SQL (`--> statement-breakpoint` is a comment, so `executescript` reads it as-is). One artifact, so no sync and no CI guard job. The loader still needs no Node. |
 | 9.3 | **ADNI data use agreement** — `rid` is a subject identifier. | ✅ **Resolved 2 Dec, premise changed:** the repo is **public**, so "stays private" no longer applies. Rule is now *RIDs never leave this machine* — db gitignored, fixtures synthetic, subject screens local-only, no RID screenshots. See §2.5. |
 | 9.4 | `outputs/14_robustness/` as a fifth screen | Stretch |
 | 9.5 | Deadline is Friday and two of four build days are already gone | Accepted — full scope, nothing cut |
@@ -344,7 +356,7 @@ Full scope, nothing cut, in the order that keeps the project shippable at every 
 | 0 | Branch `feature/adni-explorer`; move the scaffold to `explorer/`; add `explorer-ci.yml` | ✅ **done 2 Dec** |
 | 1 | Install Node per §9.1 (tarball → `~/.local`) | ✅ **done 2 Dec** — `node -v` → v24.23.0 |
 | 2 | SQLite schema + `loader/load.py` + pytest | ✅ **done 2 Dec** — gate passes on all 15 variants; 32 pytest tests green |
-| 3 | Next.js + tRPC + Drizzle scaffold, one health procedure | page renders, procedure returns |
+| 3 | Next.js + tRPC + Drizzle scaffold, one health procedure | ✅ **done 2 Dec** — `/` renders real row counts; `health.check` returns over both the in-process caller and `/api/trpc` |
 | 4 | `experiments.list`/`.get` + grid + detail | a variant can be clicked and read |
 | 5 | ROC overlay + confidence bands | curves render; counts match the CSVs |
 | 6 | ⭐ `compare.diff` + `/compare` | corrected vs calibrated answered on one screen |
