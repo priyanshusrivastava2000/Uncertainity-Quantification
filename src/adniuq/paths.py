@@ -31,6 +31,14 @@ HANDOFF_DIR = OUTPUT_ROOT / "10_modality_handoff"
 # model was confident about and therefore kept
 CONFIDENT_AUDIT_DIR = HANDOFF_DIR / "confident_audit"
 FUSION_HANDOFF_DIR = OUTPUT_ROOT / "11_fusion_handoff"
+# both hand-off chains side by side: who each hop kept, and who it passed on
+HOP_MAPS_DIR = OUTPUT_ROOT / "12_hop_outcome_maps"
+# a fresh 50-50 split, saved once and reused, on which all five classifiers are fitted
+FIXED_SPLIT_DIR = OUTPUT_ROOT / "13_fixed_split"
+# the hierarchies across several prior-corrected splits, and with the cuts moved
+ROBUSTNESS_DIR = OUTPUT_ROOT / "14_robustness"
+# every table and figure of the 50-50 analysis in one workbook and one folder
+RESULTS_DIR = OUTPUT_ROOT / "15_results"
 
 STAGE_DIRS = (
     BASELINE_DIR,
@@ -42,6 +50,10 @@ STAGE_DIRS = (
     HANDOFF_DIR,
     CONFIDENT_AUDIT_DIR,
     FUSION_HANDOFF_DIR,
+    HOP_MAPS_DIR,
+    FIXED_SPLIT_DIR,
+    ROBUSTNESS_DIR,
+    RESULTS_DIR,
 )
 
 DXSUM_PATTERN = "*DXSUM*.csv"

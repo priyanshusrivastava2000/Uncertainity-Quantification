@@ -1,6 +1,6 @@
 # Baseline feature build - audit report
 
-Reference t=0: DXSUM baseline visit, 3685 patients (3685 baseline-coded).
+Reference t=0: DXSUM baseline visit, 3738 patients (3738 baseline-coded).
 
 Gap filter applied: none
 
@@ -8,7 +8,7 @@ Gap filter applied: none
 
 | modality | patients | baseline_coded | fallback_used | median_gap_months | min_gap | max_gap | within_6mo | within_12mo | after_baseline_gt_6mo | after_baseline_gt_12mo | after_baseline_gt_36mo | multi_record_patients |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| mmse | 4668 | 4261 | 407 | -0.13 | -23.7 | 59.9 | 3657 | 3672 | 7 | 3 | 2 | 2350 |
+| mmse | 4668 | 4261 | 407 | -0.13 | -23.7 | 59.9 | 3657 | 3672 | 7 | 3 | 2 | 2407 |
 | mri | 3175 | 3108 | 67 | 0.2 | -13.1 | 60.3 | 3082 | 3097 | 49 | 38 | 7 | 2223 |
 | csf | 1660 | 1621 | 39 | 1.05 | -10.7 | 133.4 | 1599 | 1626 | 60 | 34 | 19 | 839 |
 

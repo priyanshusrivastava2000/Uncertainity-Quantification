@@ -8,6 +8,7 @@ import pandas as pd
 from sklearn.model_selection import StratifiedKFold, StratifiedShuffleSplit
 
 from ..features import all_features, covered
+from ..figures import plot_auc_distribution
 from ..io import write_csv, write_excel
 from ..modeling import compute_metrics, fit_clg, predict_proba, preprocess, select_lam
 from ..paths import (
@@ -154,57 +155,6 @@ def lambda_stability(repeats: pd.DataFrame) -> pd.DataFrame:
     return counts.sort_values(["model", "n_splits"], ascending=[True, False])
 
 
-def plot_distribution(repeats: pd.DataFrame, order: list, out_path) -> None:
-    import matplotlib
-
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
-
-    ink, muted, surface, accent = "#1a1a1a", "#6b6b6b", "#ffffff", "#2c6fbb"
-    data = [repeats.loc[repeats["model"] == name, "roc_auc"].to_numpy() for name in order]
-
-    fig, ax = plt.subplots(figsize=(9.0, 5.4))
-    fig.patch.set_facecolor(surface)
-    ax.set_facecolor(surface)
-
-    box = ax.boxplot(data, vert=True, widths=0.55, patch_artist=True,
-                     medianprops={"color": ink, "linewidth": 1.6},
-                     whiskerprops={"color": muted}, capprops={"color": muted},
-                     flierprops={"markeredgecolor": muted, "markersize": 4})
-    for patch in box["boxes"]:
-        patch.set_facecolor("#d6e4f2")
-        patch.set_edgecolor(muted)
-
-    rng = np.random.default_rng(0)
-    for i, values in enumerate(data, start=1):
-        jitter = rng.normal(0, 0.045, size=len(values))
-        ax.plot(np.full(len(values), i) + jitter, values, "o", markersize=4.5,
-                color=accent, alpha=0.55, markeredgewidth=0)
-
-    ax.set_xticks(range(1, len(order) + 1))
-    ax.set_xticklabels(
-        [f"{name}\n{values.mean():.3f} ± {values.std(ddof=1):.3f}"
-         for name, values in zip(order, data)],
-        fontsize=9.5, color=ink,
-    )
-    ax.set_ylabel("ROC-AUC on the held-out split", fontsize=10.5, color=ink)
-    ax.tick_params(colors=muted, length=0)
-    ax.grid(axis="y", color="#ececec", linewidth=1)
-    ax.set_axisbelow(True)
-    for spine in ax.spines.values():
-        spine.set_visible(False)
-
-    n_splits = len(data[0]) if data else 0
-    fig.text(0.5, 0.955, "ROC-AUC across resampled train/test splits", ha="center",
-             fontsize=13.5, fontweight="bold", color=ink)
-    fig.text(0.5, 0.905, f"{n_splits} splits per model, lambda re-selected inside every "
-                         f"training set", ha="center", fontsize=10, color=muted)
-
-    fig.tight_layout(rect=[0, 0, 1, 0.88])
-    fig.savefig(out_path, dpi=150, facecolor=surface)
-    plt.close(fig)
-
-
 def main(argv: list | None = None) -> None:
     parser = argparse.ArgumentParser(
         prog="s09_cross_validation",
@@ -219,7 +169,7 @@ def main(argv: list | None = None) -> None:
     parser.add_argument("--folds", type=int, default=5, help="outer folds (kfold scheme)")
     parser.add_argument("--inner-folds", type=int, default=5,
                         help="folds of the lambda search inside each training set")
-    parser.add_argument("--hi", type=float, default=0.80)
+    parser.add_argument("--hi", type=float, default=0.70)
     parser.add_argument("--min-coverage", type=float, default=0.5)
     parser.add_argument("--seed", type=int, default=42)
     args = parser.parse_args(argv)
@@ -272,7 +222,9 @@ def main(argv: list | None = None) -> None:
     }, CV_XLSX)
 
     order = summary["model"].tolist()
-    plot_distribution(repeats, order, CV_AUC_PNG)
+    plot_auc_distribution(
+        [repeats.loc[repeats["model"] == m, "roc_auc"].to_numpy() for m in order],
+        order, CV_AUC_PNG)
 
     print("\n" + "=" * 92)
     print(f"RESULTS  -  mean +- sd over {n_splits} resampled splits")

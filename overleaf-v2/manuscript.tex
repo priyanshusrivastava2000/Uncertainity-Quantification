@@ -1,0 +1,812 @@
+%% manuscript.tex  -  VERSION 2
+%% Buying the next test, not the best test
+%% Royal Society Open Science template (rsos.cls)
+%%
+%% Changes from version 1:
+%%   - the confidence gate is a single 0.70 for every model (was 0.80, with a
+%%     hand-lowered 0.70 for MMSE alone)
+%%   - all results regenerated on the ADNI release of 18 September 2026
+%%
+%% Compile with pdflatex (figures are PNG):
+%%     pdflatex manuscript
+%%     pdflatex manuscript      % twice, for cross-references
+%%
+%% rsos.cls and the Royal Society logo files must sit next to this file.
+
+\documentclass[]{rsos}%%%%where rsos is the template name
+
+%%%% *** Do not adjust lengths that control margins, column widths, etc. ***
+
+%%%%%%%%%%% Defining Enunciations  %%%%%%%%%%%
+\newtheorem{theorem}{\bf Theorem}[section]
+\newtheorem{condition}{\bf Condition}[section]
+\newtheorem{corollary}{\bf Corollary}[section]
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\begin{document}
+
+%%%% Article title to be placed here
+\title{Buying the next test, not the best test: sparse uncertainty
+quantification for a cost-ordered testing hierarchy in mild cognitive
+impairment}
+
+\author{%%%% Author details
+Priyanshu Srivastava$^{1}$ and Mahesan Niranjan$^{1}$}
+
+%%%%%%%%% Insert author address here
+\address{$^{1}$School of Electronics and Computer Science,
+University of Southampton, Southampton SO17 1BJ, UK}
+
+%%%% Subject entries to be placed here %%%%
+\subject{artificial intelligence, health and disease and epidemiology, statistics}
+
+%%%% Keyword entries to be placed here %%%%
+\keywords{Alzheimer's disease, mild cognitive impairment, uncertainty
+quantification, selective prediction, sparse logistic regression,
+cost-sensitive diagnostic testing}
+
+%%%% Insert corresponding author and its email address}
+\corres{Priyanshu Srivastava\\
+\email{ps5e25@soton.ac.uk}}
+
+%%%% Abstract text to be placed here %%%%%%%%%%%%
+\begin{abstract}
+Some patients with mild cognitive impairment (MCI) convert to Alzheimer's
+disease, most do not, and the tests that separate them differ enormously in
+cost. A memory clinic cannot scan and lumbar-puncture everyone, so the
+practical question is not which test is best but which test to buy next, and
+for whom. We fit sparse Bayesian logistic models under independent Laplace
+priors on baseline-only data from 776 Alzheimer's Disease Neuroimaging
+Initiative participants with MCI, 282 (36.3\%) of whom converted. Five
+models---a bedside cognitive test (MMSE), structural MRI, a cerebrospinal
+fluid (CSF) assay and two fusions---are compared on identical held-out
+patients, and each reports a confidence alongside its prediction.
+Discrimination orders as MMSE $<$ MRI $<$ MMSE+MRI $<$ CSF $<$ MMSE+MRI+CSF,
+departing from price: adding a scan to the bedside test does not reach a
+lumbar puncture alone, yet the scan is not wasted once the assay is in hand.
+Escalating only under-confident patients answers 76\% of the cohort
+confidently while leaving 40\% of scans and 67\% of lumbar punctures
+unbought, for about two accuracy points, and a counterfactual audit finds a
+second opinion would overturn between one confident call in twenty at the
+first escalation and one in eleven at the second. The deliverable is an order
+of purchase with a per-patient signal saying which answers to rely on.
+\end{abstract}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+%%%%%%%%%% Insert the texts which can accomdate on firstpage in the tag "fmtext" %%%%%
+
+\begin{fmtext}
+\section{Introduction}
+
+Alzheimer's disease (AD) does not begin at the moment of detection.
+\end{fmtext}
+
+%%%%%%%%%%%%%%% End of first page %%%%%%%%%%%%%%%%%%%%%
+
+\maketitle
+
+Damage compounds for years before it is clinically significant enough to be
+diagnosed as dementia, so by the time diagnostic certainty is reached the
+window in which to intervene has largely passed.
+
+Mild cognitive impairment (MCI) is where that window remains open. Patients
+meeting the criteria show measurable cognitive deficit that is still
+pre-dementia, and their trajectories diverge: some progress to AD within a
+few years, most do not, with reported annual conversion rates converging on
+five to ten per cent and cumulative rates varying widely with cohort and
+follow-up \cite{mitchell2009,albert2011}. MCI is therefore the stage at which
+resolving uncertainty is worth the most.
+
+Resolving it costs money, and the available tools differ substantially in
+what they demand. The Mini-Mental State Examination (MMSE) is administered at
+the point of care in a few minutes \cite{folstein1975}; structural magnetic
+resonance imaging (MRI) requires scanner time, trained personnel and
+standardised processing \cite{jack2008}; and cerebrospinal fluid (CSF)
+biomarkers require a lumbar puncture, which is invasive and is declined by a
+proportion of patients \cite{hansson2018}. The difficulty is that this
+escalation in cost and burden correlates with diagnostic utility.
+
+Clinical resources are capped, and this is what motivates the present work.
+No memory clinic scans and lumbar-punctures every patient presenting with
+MCI, and none should. The question a clinic actually faces is not which
+single test is best---the question the machine learning literature usually
+answers \cite{grueso2021,bron2021}---but which test to buy \textit{next}, and
+for \textit{whom}. Those are different questions, and the second cannot be
+settled by aggregate benchmark performance. Answering it requires two things:
+an ordering of the modalities by what they are actually worth, and a
+per-patient signal saying whether the evidence already in hand is sufficient.
+Given both, the same budget answers more patients correctly, because the
+expensive tests are spent only on the patients for whom the cheap ones were
+not enough.
+
+The second half of the motivation concerns how such models are scored. At a
+conversion rate near 36\%, a model that predicts ``stable'' for everybody is
+already right about two patients in three, so accuracy compresses the
+distance between a useful model and a useless one. More importantly, accuracy
+treats all errors as equivalent. A model that abstains costs only the price
+of the next test; a model that is confidently wrong is acted upon, and that
+is the only failure mode carrying genuine clinical cost
+\cite{chow1970,elyaniv2010}. A single accuracy figure, or a single area under
+the ROC curve, collapses exactly the distinction on which a testing policy
+depends.
+
+We therefore ask three questions. First, what does each modality contribute
+in accuracy \textit{and} in confidence? Second, when a cheap model is unsure
+about a patient, does a dearer model actually resolve that patient?
+Third---the mirror question a staged design would otherwise never ask---when
+a cheap model is confident, would a dearer model ever overturn it? The third
+keeps the others honest: a pipeline that escalates only its uncertain
+patients settles the rest permanently and by construction never observes its
+own errors on them.
+
+Staged and cost-sensitive diagnostic testing is not itself novel
+\cite{ahmed2011,brum2023}. What we add is the third question. Across the
+staged AD literature we reviewed, no study audits the patients a staged
+design settles cheaply and never re-examines, and it is that audit which
+tells a clinic whether the coverage claimed at the first step is stable or
+fragile.
+
+\section{Material and methods}
+
+\subsection{Cohort}
+
+All data are drawn from the Alzheimer's Disease Neuroimaging Initiative
+(ADNI) \cite{petersen2010}, used under its Data Use Agreement, in the release
+of 18 September 2026. Four source tables are used: the diagnostic summary,
+from which eligibility and the conversion label are derived; the MMSE table
+\cite{folstein1975}; FreeSurfer morphometry over the Desikan--Killiany
+parcellation \cite{jack2008,desikan2006}; and Elecsys CSF biomarkers
+\cite{hansson2018}. ADNI is an ongoing study whose tables are re-released as
+follow-up accumulates and as scans are reprocessed, so the release date is
+part of the specification of these results.
+
+Baseline is established per patient rather than per table. A patient's $t=0$
+is the date of their screening or baseline diagnostic visit, and every other
+modality is asked for the record nearest that date; the signed gap in months
+is stored alongside each measurement rather than assumed away. A patient is
+eligible if their diagnosis at $t=0$ is MCI, a \textit{converter} if any
+post-baseline visit carries a diagnosis of AD, and \textit{stable} otherwise.
+
+The comparison requires the same patients throughout, so the cohort is the
+tri-modal intersection, taken on measurement \textit{values} rather than row
+presence: a patient counts for a modality only where the measurement is
+actually present. A patient whose MRI row exists but contains no morphometry
+has not in any useful sense been scanned, and admitting them would inflate
+the cohort with patients on whom the expensive modality contributes nothing.
+This yields \textbf{776 patients, of whom 282 convert and 494 remain stable},
+a conversion rate of 36.3\%. A feature is retained only where present for at
+least half the cohort, leaving 37 MMSE features, 323 MRI features and 9 CSF
+features, which concatenate to 369 for the tri-modal model.
+
+Two partitions are used and never compared with one another. A canonical
+stratified 70/30 split (543 training, 233 held out) governs the model
+comparison; it is written into the dataset as a column and read afterwards by
+patient identifier, never recomputed. A separate stratified 50/50 split (388
+training, 388 held out) governs the staged analysis, which needs the larger
+held-out half because it repeatedly divides those patients into the ones
+answered confidently and the ones passed on.
+
+\subsection{The CLG-Lasso classifier}
+
+The classifier is a sparse Bayesian logistic regression fitted by cyclic
+coordinate descent, implemented from first principles following the algorithm
+of Genkin \textit{et al.} \cite{genkin2007}. Writing the training data as
+$(x_i,y_i)$ with $y_i\in\{-1,+1\}$ encoding stable and converter, the
+\textit{margin} $r_i=y_i\beta^{T}x_i$ is positive when the model is right
+about patient $i$. The logistic likelihood is
+$p(y_i\,|\,x_i,\beta)=1/(1+\exp(-r_i))$, and each coefficient receives an
+independent Laplace prior centred at zero,
+$p(\beta_j\,|\,\lambda)=(\lambda/2)\exp(-\lambda|\beta_j|)$. Fitting is
+maximum \textit{a posteriori} estimation, which minimises
+
+\begin{equation}\label{eq:objective}
+L(\beta)=\sum_{i=1}^{n}\ln\bigl(1+\exp(-r_i)\bigr)+\lambda\sum_{j=1}^{d}|\beta_j|,
+\end{equation}
+
+recognisable as the lasso applied to logistic regression
+\cite{tibshirani1996}. The objective is convex, but the penalty is not
+differentiable at $\beta_j=0$, and that single fact both shapes the
+optimisation and produces the exact zeros that make the fitted model a
+statement about which measurements carry signal.
+
+Each coefficient is improved in turn while the others are held still. In
+place of a Newton step, the second derivative of the loss is replaced by an
+upper bound valid across a \textit{trust region} $\Delta_j$
+\cite{genkin2007},
+
+\begin{equation}\label{eq:bound}
+F(r,\delta)=
+\begin{cases}
+0.25, & |r|\le\delta,\\[6pt]
+\dfrac{1}{2+\exp(|r|-\delta)+\exp(\delta-|r|)}, & \text{otherwise},
+\end{cases}
+\end{equation}
+
+giving the tentative update
+
+\begin{equation}\label{eq:update}
+\Delta v_j=
+\frac{\displaystyle\sum_{i=1}^{n}\frac{x_{ij}y_i}{1+\exp(r_i)}-\lambda s}
+     {\displaystyle\sum_{i=1}^{n}x_{ij}^{2}\,F\bigl(r_i,\Delta_j|x_{ij}|\bigr)},
+\end{equation}
+
+where $s$ is the sign assumed for $\beta_j$. The weight $1/(1+\exp(r_i))$ is
+the probability the current model assigns to getting patient $i$ wrong, so
+the fit is driven by patients near the decision boundary. The step taken is
+$\Delta v_j$ clipped to $[-\Delta_j,\Delta_j]$, after which
+$\Delta_j\leftarrow\max(2|\Delta\beta_j|,\Delta_j/2)$. Exact zeros arise from
+two rules: for a coefficient at zero, \eqref{eq:update} is evaluated with
+$s=+1$ and then $s=-1$, and if neither direction improves the objective the
+coefficient stays at zero; and a step that would carry $\beta_j$ across zero
+is cut short to land on it. Convergence is assessed on the relative movement
+of the margins, $\sum_i|\Delta r_i|/(1+\sum_i|r_i|)\le 5\times10^{-4}$, with
+a ceiling of one hundred passes.
+
+Median imputation and $z$-score standardisation are fitted on training rows
+alone and applied to held-out rows, and are re-fitted inside every
+cross-validation fold rather than once on the whole training set, so a
+patient in a validation fold contributes nothing to their own preprocessing.
+The single hyperparameter $\lambda$ is chosen by stratified five-fold
+cross-validation on the training patients, maximising mean ROC-AUC. Two grids
+are used: $0.125$ to $16$ for models on low-dimensional blocks, and $1$ to
+$48$ for any model containing the MRI block, because with several hundred
+correlated features the penalty must be substantially stronger before the
+solution becomes sparse.
+
+\subsection{Confidence}
+
+For a predicted probability $p$ of conversion, confidence is the strength
+with which the model commits to whichever answer it has given,
+
+\begin{equation}\label{eq:confidence}
+c=\max(p,1-p)\in\left[\tfrac{1}{2},1\right],
+\end{equation}
+
+and a prediction is \textit{confident} when $c\ge0.70$, equivalently when
+$p\ge0.70$ or $p\le0.30$. The rule is two-sided: a model predicting
+conversion at $p=0.92$ and one predicting stability at $p=0.06$ have both
+committed. The under-confident band $0.30<p<0.70$ is where the model has
+expressed a preference but not a commitment, and it is those patients, not
+the patients a model happens to get wrong, that an escalation rule forwards.
+
+The same gate applies to every model. None is given a threshold of its own,
+so the differences in coverage reported below are properties of the models
+rather than of the thresholds they were handed, and a patient declared
+confident by the bedside test and one declared confident by the full workup
+have cleared the identical bar.
+
+Two properties follow. This is a statement about the model, not about the
+truth: it makes no claim that $p$ is well calibrated in the sense of Guo
+\textit{et al.} \cite{guo2017}, only that the patient sits far from the
+model's own decision boundary. And it is computable at the moment the
+clinical decision has to be made, which correctness is not. Every prediction
+falls into one of four cells, crossing confident against under-confident with
+right against wrong, and these are not equal in cost: an under-confident
+prediction declares its own unreliability and costs the price of the next
+test, whereas a confidently wrong prediction is acted upon and invites no
+second opinion \cite{chow1970,elyaniv2010}.
+
+A model is over-confident about patients it was fitted on, so any patient
+used in fitting receives an out-of-fold probability from the model fitted
+without them; held-out patients receive the probability of the model fitted
+on the full training portion. The origin of every probability is recorded, so
+no summary mixes in-sample with out-of-fold confidence.
+
+\subsection{Staged policies and the confident audit}
+
+A staged policy answers a patient with the first model that clears its
+confidence gate. Each patient is attributed exactly once---to the model that
+claimed them, or, if no model is confident, to the last model in the chain as
+under-confident---so the cells sum to the size of the held-out set. Because
+the gate is identical at every step, a patient arriving at step $k$ is by
+construction one that every earlier model left under-confident: each model is
+offered only the residual its predecessors could not settle, and never gets a
+second look at a patient already claimed.
+
+Two chains are evaluated on the same patients under the same gates. The first
+\textit{swaps}: MMSE, then MRI, then CSF, so each step replaces the last. The
+second \textit{accumulates}: MMSE, then MMSE+MRI, then MMSE+MRI+CSF, so each
+step adds to what came before. What separates them is the
+swap-or-accumulate choice and nothing else.
+
+The \textit{confident audit} is the complement of the escalation rule. For
+every patient a source model claimed confidently, the probability the next
+model would have assigned is computed anyway. A patient is \textit{rescued}
+where the source model was wrong and the next would have been right, and
+\textit{broken} where the source model was right and the next would have
+overturned it. Nothing is refitted and the pipeline is unchanged; the audited
+patients are exactly the complement of the escalated ones.
+
+\section{Results}
+
+\subsection{The modality hierarchy}
+
+Table~\ref{tab:hierarchy} places the five models on one axis. Headline
+figures are the mean and standard deviation of ROC-AUC over twenty resampled
+stratified 70/30 partitions, with $\lambda$ re-selected and preprocessing
+re-fitted inside every training set; the canonical partition is reported
+alongside with its bootstrap interval, because it is the fit whose weights
+and confidence breakdowns are inspected below. Nothing in this table depends
+on the confidence gate, which governs only how finished predictions are
+sorted into confident and under-confident.
+
+\begin{table}[!h]
+\caption{The modality hierarchy: five models ordered by resampled ROC-AUC.}
+\label{tab:hierarchy}
+\begin{tabular}{cllll}
+\hline
+Rank &Model &Cost tier &Resampled ROC-AUC &Canonical (95\% CI)\\
+\hline
+1 &MMSE &bedside, free &$0.6636 \pm 0.0283$ &0.655 [0.579, 0.724]\\
+2 &MRI &scan &$0.7411 \pm 0.0186$ &0.761 [0.691, 0.824]\\
+3 &MMSE+MRI &bedside $+$ scan &$0.7492 \pm 0.0218$ &0.763 [0.693, 0.826]\\
+4 &CSF &lumbar puncture &$0.7803 \pm 0.0221$ &0.779 [0.717, 0.840]\\
+5 &MMSE+MRI+CSF &all three &$0.8041 \pm 0.0199$ &0.818 [0.762, 0.871]\\
+\hline
+\end{tabular}
+\end{table}
+
+The ordering is MMSE $<$ MRI $<$ MMSE+MRI $<$ CSF $<$ MMSE+MRI+CSF. That the
+cheapest test is weakest and the full combination strongest is unsurprising;
+what is not is where the ordering departs from price. MMSE+MRI does not reach
+CSF alone, so adding a scan to the bedside test still does not buy what a
+single lumbar puncture buys. Yet the tri-modal model does beat CSF alone, so
+the scan is not wasted once the assay is in hand---it is wasted only as a
+\textit{substitute} for it. Imaging complements the biofluid assay and does
+not replace it. Stability, however, does not simply follow the ranking. The
+tri-modal model's spread across partitions is $0.0199$, tighter than CSF at
+$0.0221$, MMSE+MRI at $0.0218$ and MMSE at $0.0283$, but MRI alone is the
+steadiest of the five at $0.0186$. Accumulating modalities buys a higher mean
+and a spread among the narrowest; it does not also buy the narrowest
+(figure~\ref{fig:auc}).
+
+\begin{figure}[!h]
+\centering\includegraphics[width=\textwidth]{cv_auc_distribution.png}
+\caption{Distribution of ROC-AUC across twenty resampled stratified 70/30
+partitions, $\lambda$ re-selected inside every training set. Each point is one
+split; the label under each box gives the mean $\pm$ standard deviation.}
+\label{fig:auc}
+\end{figure}
+
+Every model is a sparse fit, so what it is looking at has a literal answer.
+Retention tracks how informative a modality is per feature offered: CSF keeps
+eight of nine candidates and ranks fourth of five on discrimination, while
+MRI keeps 43 of 323 and ranks second, so a single CSF analyte carries far
+more of the signal than a single cortical region does. The strongest single
+observation concerns the cheap test: given both imaging and the assay, the
+tri-modal model retains just \textbf{one} of the 37 MMSE features, its
+fifteen survivors being two CSF quantities, twelve MRI measurements and a
+single MMSE item---orientation to the date. MMSE+MRI, by contrast, retains
+seven MMSE features when CSF is absent. The cognitive test is not worthless,
+and it is not quite eliminated either; it is very nearly redundant once the
+biofluid assay is present. It therefore earns its place in a policy not by
+adding signal to the best model but by settling patients before anything
+expensive is bought---contribution to a model and contribution to a spending
+decision are different quantities.
+
+\subsection{Who each classifier is confident about}
+
+Before any patient is handed on, it matters how often each model is willing
+to commit at all (table~\ref{tab:commit}). Every model faces the same
+$0.70$ gate, so what follows is a property of the models. MMSE remains the
+outlier: it tops out at $c=0.740$, barely clear of the gate, commits on 156
+patients (40.2\%) and is right 76\% of the time where it commits, against
+81\% for MRI, 89\% for CSF, 80\% for MMSE+MRI and 84\% for the tri-modal
+model. The cheap test is not merely less accurate; it is less able to say
+when it should be trusted. At the other end the trade runs in two directions
+at once: the tri-modal model commits most readily, on 57.5\% of patients,
+while CSF is the most precise when it commits, at 0.8868, but does so for
+only 41.0\%.
+
+\begin{table}[!h]
+\caption{How often each model commits, on the 388 held-out patients of the
+50/50 partition, at a confidence gate of $0.70$ applied identically to every
+model.}
+\label{tab:commit}
+\begin{tabular}{llllll}
+\hline
+Model &Max. $c$ &Confident &Acc. when conf. &Conf. wrong &ROC-AUC\\
+\hline
+MMSE &0.7396 &156 (40.2\%) &0.7628 &37 &0.6716\\
+MRI &0.9604 &201 (51.8\%) &0.8109 &38 &0.7225\\
+CSF &0.9667 &159 (41.0\%) &0.8868 &18 &0.8180\\
+MMSE+MRI &0.9458 &206 (53.1\%) &0.7961 &42 &0.7381\\
+MMSE+MRI+CSF &0.9707 &223 (57.5\%) &0.8386 &36 &0.8119\\
+\hline
+\end{tabular}
+\end{table}
+
+Figures~\ref{fig:ridgeswap} and~\ref{fig:ridgeaccum} show where those
+commitments come from. Because every model is gated on the same quantity,
+the scores can be drawn on one axis and read against a single band: the
+shaded centre is the region $0.30 \le p \le 0.70$ in which no model is
+allowed to commit, and everything outside it is a confident call. The
+commitment rates of table~\ref{tab:commit} are then just the mass each model
+places outside that band. MMSE piles its patients into it---a linear
+predictor with a standard deviation of only $0.41$, so most of the cohort
+sits within half a unit of the decision point and only 40\% clears the
+gate---while the models that see a scan or a lumbar puncture spread their
+scores two to three times as wide ($\mathrm{sd}$ $0.97$ for MRI, $0.90$ for
+CSF, $0.99$ and $1.19$ for the two fused models) and so reach further past
+it. The accumulating chain widens the scores monotonically, $0.41 \to 0.99
+\to 1.19$, which is the distributional form of its rising coverage. The
+separation between the stable and converter densities, not merely their
+spread, is what turns that coverage into accuracy: under MMSE the two
+outcome groups sit on top of one another, and only once CSF enters does the
+converter density move clearly to the right of the stable one.
+
+\begin{figure}[!h]
+\centering\includegraphics[width=\textwidth]{score_ridgeline_swap.png}
+\caption{Where the scores sit under the swapping hierarchy. The top row is
+the shared logistic link; each row below is the kernel density of the linear
+predictor on the 388 held-out patients, split by outcome and weighted by
+outcome share, on one common axis. The shaded band is the under-confident
+region $0.30 \le p \le 0.70$; mass outside it is a confident call.}
+\label{fig:ridgeswap}
+\end{figure}
+
+\begin{figure}[!h]
+\centering\includegraphics[width=\textwidth]{score_ridgeline_accum.png}
+\caption{Where the scores sit under the accumulating hierarchy, drawn on the
+same patients, the same axis and the same band as
+figure~\ref{fig:ridgeswap}. Adding modalities widens the score distribution
+at every step, $\mathrm{sd}$ $0.41 \to 0.99 \to 1.19$.}
+\label{fig:ridgeaccum}
+\end{figure}
+
+This trade between coverage and precision is the entire argument for testing
+in sequence. The most precise model when it commits, CSF, is also among the
+most reluctant to commit at all, while the model that commits most readily,
+the tri-modal fit, is not the most precise. No single model offers both the
+widest coverage and the highest precision, so none can be deployed on the
+ordering by itself. A sequential policy is an attempt to obtain both from
+models that individually have only one.
+
+\subsection{Spending the budget}
+
+The 232 patients MMSE cannot call are the harder part of the cohort, and
+measurably so: 44.4\% of them convert, against 36.3\% across the held-out
+half. Figure~\ref{fig:swap} follows them through the swapping chain. At the
+first escalation, 103 of the 232 become confident under MRI, 79 of them
+correctly, and accuracy on the handed-off group moves from $0.603$ to
+$0.651$. At the second, the 129 MRI still cannot call are handed to CSF; 35
+become confident, 27 correctly, and accuracy moves from $0.558$ to $0.659$.
+
+\begin{figure}[!h]
+\noindent\includegraphics[width=2.33in]{hop1_mmse_to_mri.png}\hfill%
+\includegraphics[width=2.33in]{hop2_mri_to_csf.png}
+\caption{Escalation under the swapping hierarchy: MMSE $\to$ MRI (left, 232
+patients handed on, 103 of them reaching confidence) and MRI $\to$ CSF (right,
+129 handed on, 35 reaching confidence). The left bar of each panel is the
+group as the source model left it, all of it under-confident; the right bar is
+the same patients after the next model has scored them. ``High'' is confidence
+at or above the $0.70$ gate, ``low'' below it.}
+\label{fig:swap}
+\end{figure}
+
+The accumulating chain shares the split, the gates and the first handoff of
+232 patients exactly; only the composition of each later model changes
+(figure~\ref{fig:accum}). At the first escalation, 105 of the 232 become
+confident under MMSE+MRI, 77 correctly, and accuracy moves from $0.603$ to
+$0.668$. At the second, 127 are handed to the tri-modal model; 34 become
+confident, 27 correctly, and accuracy moves from $0.614$ to $0.701$. That
+last escalation is where the churn slows: just over two patients are fixed
+for every one broken.
+
+\begin{figure}[!h]
+\noindent\includegraphics[width=2.33in]{hop1_mmse_to_mmse_mri.png}\hfill%
+\includegraphics[width=2.33in]{hop2_mmse_mri_to_mmse_mri_csf.png}
+\caption{Escalation under the accumulating hierarchy, on the same patients,
+under the same gates and drawn on the same scheme as figure~\ref{fig:swap}:
+MMSE $\to$ MMSE+MRI (left, 232 handed on, 105 reaching confidence) and
+MMSE+MRI $\to$ MMSE+MRI+CSF (right, 127 handed on, 34 reaching confidence).}
+\label{fig:accum}
+\end{figure}
+
+Table~\ref{tab:chains} sets the two chains side by side. They are best read
+as two working policies rather than a contest. Both settle roughly three
+patients in four confidently, both claim exactly the same patients at the
+first step, and both are confidently wrong at almost the same rate. The
+difference shows up in the patients neither chain can settle: the
+accumulating chain's last model still sees every test already paid for, so
+its answer on that group stays above the majority baseline, while the
+swapping chain's last model has discarded the earlier evidence and drops
+below it. Accumulating is the better default wherever the earlier tests have
+already been bought; swapping fits the case where one test genuinely stands
+in for another, or where an earlier test is unavailable.
+
+\begin{table}[!h]
+\caption{The two hierarchies on the same 388 held-out patients, both gated at
+$0.70$ throughout.}
+\label{tab:chains}
+\begin{tabular}{lll}
+\hline
+Quantity &Swapping &Accumulating\\
+\hline
+Claimed at step 1 (MMSE) &156 (40.2\%) &156 (40.2\%)\\
+Claimed at step 2 &103 (26.5\%) &105 (27.1\%)\\
+Claimed at step 3 &35 (9.0\%) &34 (8.8\%)\\
+Total confident coverage &294 (75.8\%) &295 (76.0\%)\\
+Accuracy inside the confident set &0.7653 &0.7559\\
+Confidently wrong &69 (23.5\%) &72 (24.4\%)\\
+Left unclaimed &94 (24.2\%) &93 (24.0\%)\\
+Accuracy on the unclaimed &0.6170 &0.6667\\
+Overall pipeline accuracy &0.7294 &0.7345\\
+\hline
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:cost} prices the policies in tests rather than money. This is
+the result the analysis exists to produce, and it belongs to the staging idea
+rather than to either chain: escalating only the under-confident patients
+avoids roughly 40\% of scans and 67\% of lumbar punctures for about two
+accuracy points. Per hundred MCI patients that is 40 scans and 67 lumbar
+punctures not performed, at the price of getting about two more patients
+wrong. Neither hierarchy achieves this by being clever about the model; both
+achieve it by not buying a test for a patient already settled. Reversing the
+order---buying the lumbar puncture first and the bedside test last---would
+spend the expensive test on the 40\% of patients the free test already
+settles.
+
+\begin{table}[!t]
+\caption{Tests purchased per 388 held-out patients. Every policy administers
+the MMSE to all 388.}
+\label{tab:cost}
+\begin{tabular}{llll}
+\hline
+Policy &MRI scans &Lumbar punctures &Accuracy\\
+\hline
+Test everyone (tri-modal) &388 (100\%) &388 (100\%) &0.7552\\
+Accumulating hierarchy &232 (59.8\%) &127 (32.7\%) &0.7345\\
+Swapping hierarchy &232 (59.8\%) &129 (33.2\%) &0.7294\\
+MMSE only &0 (0\%) &0 (0\%) &0.6675\\
+\hline
+\end{tabular}
+\end{table}
+
+Two distributional points a headline accuracy hides are worth stating. First,
+the patients settled at the first step are settled correctly 76\% of the
+time, and the smaller group reaching the full tri-modal model are settled
+correctly 79\% of the time: reliability does rise with what was spent to
+reach the answer, but at this gate it rises gently rather than sharply.
+Second, under the swapping chain 94 patients (24.2\%) are claimed by no model
+at all, and 70.2\% of them convert. The residual is not a balanced group but
+a converter-heavy one, and on it the last model scores $0.617$ against a
+majority baseline of $0.702$---worse than predicting conversion for
+everybody. The gate is doing exactly what it should, picking out the patients
+for whom baseline data cannot tell you, and buying more of it will not change
+that.
+
+\subsection{The confident audit}
+
+Everything above follows the patients handed \textit{on}. The patients a
+cheap model was confident about are settled and never see a second opinion,
+so nothing above says whether those calls were sound.
+Figure~\ref{fig:audit} closes that gap.
+
+\begin{figure}[!h]
+\noindent\includegraphics[width=2.33in]{confident_mmse_to_mri_audit.png}\hfill%
+\includegraphics[width=2.33in]{confident_mri_to_csf_after_mmse_audit.png}
+\caption{The confident audit. Left: the 156 patients MMSE keeps at the $0.70$
+gate, given a second opinion from MRI. Right: the 103 patients MRI keeps,
+given a second opinion from CSF. The outer bars are the correct calls each
+model makes on that group; the two inner bars are the correct calls the dearer
+test would overturn (broken) and the wrong ones it would fix (rescued).}
+\label{fig:audit}
+\end{figure}
+
+The finding is reassuring rather than alarming, though not equally so at both
+escalations. Of the 156 patients MMSE keeps, MRI would break eight---about
+one confident call in twenty---while rescuing fourteen, moving the kept group
+from 119 correct to 125. The second escalation is noisier: MRI keeps 103 of
+the 232 patients handed to it, and a CSF second opinion would overturn nine
+of the calls it got right, 8.7\% of that kept group, while rescuing fifteen
+and moving 79 correct to 85. Both audits end in the same place, a net gain of
+six patients, and at both the dearer test leaves the large majority of the
+cheaper model's correct decisions undisturbed. The advanced test mostly
+handles the uncertain cases rather than altering correct decisions already
+made, which is what makes the confidence gate a usable indicator of when to
+escalate. That said, one kept call in eleven overturned at the second
+escalation is the price of the wider coverage a $0.70$ gate buys, and a
+clinic unwilling to pay it should gate tighter.
+
+\section{Discussion}
+
+The three questions compose into a single rule rather than standing as three
+findings. The first asks what each modality is worth, and the answer is an
+ordering that departs from price. The second asks whether a dearer test
+settles the patients the previous one could not: it does, at every step, but
+modestly---escalation resolves a minority of the patients it is bought for,
+which is a real improvement rather than a transformation. The third asks what
+is quietly lost by never re-checking the patients the cheap test was already
+sure about, and the answer runs from about one confident call in twenty at
+the first escalation to one in eleven at the second.
+
+Taken together these describe a way of spending a fixed budget: run the free
+test on everyone, escalate only the patients the model in hand is unsure
+about, and when escalating, add the new test to what is already known rather
+than replacing it. A clinic can act on that rule without any of the machinery
+that produced it. It should be read as a trade rather than a saving: no price
+is attached here to a scan, a lumbar puncture, a missed diagnosis or a false
+alarm, and the exchange rate between those four is what would decide whether
+the trade is worth taking. The hierarchy supplies the order in which to
+spend; how much to spend remains the clinic's decision.
+
+A model that declines to answer for two patients in five, and is right about
+five times in six on the rest, may be considerably more useful in a clinic
+than one that answers everybody at moderate accuracy. What makes the first
+usable is not its accuracy but that it says which of its answers to rely on.
+The staged version of that contract is stronger than any single model can
+offer, because the hierarchy answers a far larger share of patients than the
+best model does alone, and because the reliability of an answer rises with
+what was spent to reach it. An answer settled by the cognitive test alone and
+an answer reached only after the full workup are not the same kind of answer,
+and the hierarchy makes that distinction visible instead of averaging it
+away.
+
+\subsection{Limitations}
+
+Three limitations come from the data. Everything rests on a single cohort
+with no external validation, and a hierarchy that works on one study's
+patients is not yet one that works in practice \cite{bron2021}. The task is
+confined to the first visit by design, which is where a testing decision
+genuinely gets made but is harder than predicting decline one can watch
+happen, so these results should not be set beside work using later
+measurements. And the label is asymmetric: a converter is confirmed by
+something that happened, a stable patient only by the absence of it, and some
+counted as stable were followed only briefly.
+
+Three more concern the method. Confidence is a band on a predicted
+probability, not a calibrated one \cite{guo2017}, so the claim throughout is
+that a patient sits far from the model's own decision boundary, not that the
+stated probability can be believed. Costs are counted in tests rather than
+money, so the saving is real but whether it is worth its accuracy price is a
+health-economic question a formal cost model would have to answer. And the
+model comparison and the hierarchy evaluation use different partitions of the
+cohort, so figures from the two cannot be compared. Finally, the hierarchy
+was measured, not deployed: what the results describe is the information a
+staged policy would have had access to on held-out patients, under a single
+gate of $0.70$ fixed in advance rather than tuned. That value was chosen so
+that every model, the bedside test included, can clear it and be compared on
+equal terms; a tighter gate buys precision and gives up coverage, and nothing
+here identifies an optimum.
+
+\section{Conclusion}
+
+The deliverable is an order of purchase, not a higher headline accuracy. On
+baseline ADNI data, modality value orders as MMSE $<$ MRI $<$ MMSE+MRI $<$
+CSF $<$ MMSE+MRI+CSF, an ordering that departs from price in a way a clinic
+can act on. Escalating only the under-confident patients answers 76\% of the
+cohort confidently while leaving 40\% of scans and 67\% of lumbar punctures
+unbought, for about two accuracy points, and a counterfactual audit shows the
+coverage claimed at the first step is largely stable under a dearer test
+rather than fragile to it. Roughly one patient in four cannot be called
+confidently from baseline data at all, and for them the honest answer is that
+more baseline testing will not help. The most valuable continuation is a
+formal cost model that attaches prices to a scan, a lumbar puncture, a missed
+diagnosis and a false alarm, which would turn the shape of the trade
+established here into a decision about whether to take it.
+
+\section*{Acknowledgements}
+
+We thank the Alzheimer's Disease Neuroimaging Initiative and its
+participants. Data used in the preparation of this article were obtained from
+the ADNI database (\texttt{adni.loni.usc.edu}). The ADNI investigators
+contributed to the design and implementation of ADNI and provided data but
+did not participate in the analysis or writing of this report. A complete
+listing of ADNI investigators is published on that site.
+
+\section*{Ethics}
+
+This work is a secondary analysis of existing, de-identified human
+participant data from ADNI, used under its Data Use Agreement. Ethical
+approval for data collection and participant consent were obtained by ADNI
+and its contributing sites. No participants were recruited or contacted, and
+no attempt was made to re-identify any individual.
+
+\section*{Data accessibility}
+
+The ADNI data are available to qualified investigators from
+\texttt{adni.loni.usc.edu} under a Data Use Agreement, which permits analysis
+but forbids redistribution; accordingly no participant-level record is shared
+here. The analysis code, together with the derived figures and aggregate
+summary tables reported above, is available at
+\texttt{https://github.com/priyanshusrivastava2000/Uncertainity-Quantification}.
+
+\section*{Authors' contributions}
+
+P.S.: conceptualisation, methodology, software, formal analysis,
+investigation, visualisation, writing---original draft. M.N.:
+conceptualisation, methodology, supervision, writing---review and editing.
+Both authors approved the final version and agree to be held accountable for
+the work.
+
+\section*{Competing interests}
+
+We declare we have no competing interests.
+
+\section*{Funding}
+
+No specific funding was received for this study. Data collection and sharing
+for ADNI was funded by the Alzheimer's Disease Neuroimaging Initiative
+(National Institutes of Health grant U01 AG024904) and DOD ADNI (Department
+of Defense award number W81XWH-12-2-0012).
+
+%%%%%%%%%% Insert bibliography here %%%%%%%%%%%%
+
+\begin{thebibliography}{16}
+
+\bibitem{mitchell2009} Mitchell AJ, Shiri-Feshki M. 2009 Rate of progression
+of mild cognitive impairment to dementia: meta-analysis of 41 robust
+inception cohort studies. \textit{Acta Psychiatr. Scand.} \textbf{119},
+252--265.
+
+\bibitem{albert2011} Albert MS, DeKosky ST \textit{et al.} 2011 The diagnosis
+of mild cognitive impairment due to Alzheimer's disease: recommendations from
+the National Institute on Aging--Alzheimer's Association workgroups on
+diagnostic guidelines for Alzheimer's disease. \textit{Alzheimers Dement.}
+\textbf{7}, 270--279.
+
+\bibitem{folstein1975} Folstein MF, Folstein SE, McHugh PR. 1975
+``Mini-mental state'': a practical method for grading the cognitive state of
+patients for the clinician. \textit{J. Psychiatr. Res.} \textbf{12},
+189--198.
+
+\bibitem{jack2008} Jack CR, Bernstein MA \textit{et al.} 2008 The Alzheimer's
+Disease Neuroimaging Initiative (ADNI): MRI methods. \textit{J. Magn. Reson.
+Imaging} \textbf{27}, 685--691.
+
+\bibitem{hansson2018} Hansson O, Seibyl J \textit{et al.} 2018 CSF biomarkers
+of Alzheimer's disease concord with amyloid-$\beta$ PET and predict clinical
+progression: a study of fully automated immunoassays in BioFINDER and ADNI
+cohorts. \textit{Alzheimers Dement.} \textbf{14}, 1470--1481.
+
+\bibitem{grueso2021} Grueso S, Viejo-Sobera R. 2021 Machine learning methods
+for predicting progression from mild cognitive impairment to Alzheimer's
+disease dementia: a systematic review. \textit{Alzheimers Res. Ther.}
+\textbf{13}, 162.
+
+\bibitem{bron2021} Bron EE, Klein S \textit{et al.} 2021 Cross-cohort
+generalizability of deep and conventional machine learning for MRI-based
+diagnosis and prediction of Alzheimer's disease. \textit{NeuroImage Clin.}
+\textbf{31}, 102712.
+
+\bibitem{chow1970} Chow CK. 1970 On optimum recognition error and reject
+tradeoff. \textit{IEEE Trans. Inf. Theory} \textbf{16}, 41--46.
+
+\bibitem{elyaniv2010} El-Yaniv R, Wiener Y. 2010 On the foundations of
+noise-free selective classification. \textit{J. Mach. Learn. Res.}
+\textbf{11}, 1605--1641.
+
+\bibitem{ahmed2011} Ahmed AE, McClish DK, Schubert CM. 2011 Accuracy and cost
+comparison in medical testing using sequential testing strategies.
+\textit{Stat. Med.} \textbf{30}, 3416--3430.
+
+\bibitem{brum2023} Brum WS, Cullen NC \textit{et al.} 2023 A two-step
+workflow based on plasma p-tau217 to screen for amyloid $\beta$ positivity
+with further confirmatory testing only in uncertain cases. \textit{Nat.
+Aging} \textbf{3}, 1079--1090.
+
+\bibitem{petersen2010} Petersen RC, Aisen PS \textit{et al.} 2010
+Alzheimer's Disease Neuroimaging Initiative (ADNI): clinical
+characterization. \textit{Neurology} \textbf{74}, 201--209.
+
+\bibitem{desikan2006} Desikan RS, S\'egonne F \textit{et al.} 2006 An
+automated labeling system for subdividing the human cerebral cortex on MRI
+scans into gyral based regions of interest. \textit{NeuroImage} \textbf{31},
+968--980.
+
+\bibitem{genkin2007} Genkin A, Lewis DD, Madigan D. 2007 Large-scale Bayesian
+logistic regression for text categorization. \textit{Technometrics}
+\textbf{49}, 291--304.
+
+\bibitem{tibshirani1996} Tibshirani R. 1996 Regression shrinkage and
+selection via the lasso. \textit{J. R. Stat. Soc. B} \textbf{58}, 267--288.
+
+\bibitem{guo2017} Guo C, Pleiss G, Sun Y, Weinberger KQ. 2017 On calibration
+of modern neural networks. In \textit{Proc. 34th Int. Conf. on Machine
+Learning}, pp. 1321--1330.
+
+\end{thebibliography}
+
+\end{document}

@@ -123,7 +123,7 @@ therefore tests the loader against synthetic fixtures, never against real `outpu
 | Axis | Values |
 |---|---|
 | `method` | `baseline` · `corrected` · `calibrated` |
-| `train_split` | `50/50` (389 test) · `60/40` (312) · `70/30` (234) |
+| `train_split` | `50/50` (388 test) · `60/40` (311) · `70/30` (233) |
 | `seed` | `2026` (default) · `2027` · `2028` · `2029` · `2030` · `2031` |
 
 Mapping: bare `13_fixed_split` → baseline/50-50/2026; `_corrected` / `_calibrated` set method;
@@ -133,8 +133,8 @@ Mapping: bare `13_fixed_split` → baseline/50-50/2026; `_corrected` / `_calibra
 | File | Shape | Becomes |
 |---|---|---|
 | `model_results.csv` | 5 rows × 7 cols | `models` |
-| `test_predictions.csv` | 389 rows × 28 cols (**wide**) | `predictions` (unpivoted) |
-| `hierarchy_routing.csv` | 389 rows × 10 cols (**wide**) | `routing` (unpivoted) |
+| `test_predictions.csv` | 388 rows × 28 cols (**wide**) | `predictions` (unpivoted) |
+| `hierarchy_routing.csv` | 388 rows × 10 cols (**wide**) | `routing` (unpivoted) |
 | `fixed_split.csv` | 777 rows | `experiments.test_n` only |
 | `confidence_counts.csv` | 41 rows | **nothing — derived in SQL** |
 | `hierarchy_modality_counts.csv` | 31 rows | **nothing — derived in SQL** |
@@ -143,8 +143,8 @@ Mapping: bare `13_fixed_split` → baseline/50-50/2026; `_corrected` / `_calibra
 ### 3.4 Files present in **some** directories
 | File | Where | Becomes |
 |---|---|---|
-| `roc_all_models.csv` | 3 variants (~693 rows) | `roc_points` |
-| `roc_summary.csv` | 3 variants | merged into `models` |
+| `roc_all_models.csv` | **1** variant (692 rows) | `roc_points` |
+| `roc_summary.csv` | **2** variants | merged into `models` |
 | `calibration.csv` | 6 calibrated variants (11 rows) | `calibration` |
 | `confidence_grids/`, `*.png`, `*.xlsx` | various | **out of scope** |
 
@@ -162,10 +162,10 @@ models        experiment_id · name · lam · n_features · n_nonzero · roc_auc
               · accuracy · max_confidence · auc_ci_lo · auc_ci_hi
               · sensitivity · specificity · tp · fp · fn · tn                    →    75 rows
 predictions   experiment_id · rid · model · gold · y · p_converter
-              · confidence · band · pred · correct                              → ~29,000 rows
+              · confidence · band · pred · correct                              →  27,940 rows
 routing       experiment_id · rid · hierarchy · gold · decided_by
-              · decided_at_hop · final_pred · final_correct                      → ~11,000 rows
-roc_points    experiment_id · model · fpr · tpr · threshold                      →  ~2,000 rows
+              · decided_at_hop · final_pred · final_correct                      →  11,176 rows
+roc_points    experiment_id · model · fpr · tpr · threshold                      →     692 rows
 calibration   experiment_id · model · probabilities · platt_a · platt_b
               · brier · log_loss · calibration_slope
               · calibration_intercept · mean_p · observed_rate                   →    60 rows
@@ -209,10 +209,20 @@ Python, pandas, stdlib `sqlite3`. Offline, one command, **never a running servic
 
 ### 5.2 Verification gate (blocks everything downstream)
 - 15 rows in `experiments`, 75 in `models`
-- `predictions` count per 50/50 variant = 389 × 5 = 1,945
+- `predictions` count per 50/50 variant = 388 × 5 = 1,940
 - Per-variant `GROUP BY band, correct, gold` over `predictions` must equal that variant's
   `confidence_counts.csv` **exactly**
 - Per-variant `GROUP BY hop` over `routing` must equal `hierarchy_*_counts.csv`
+
+Implemented as `explorer/loader/verify.py`, run automatically after a load (`--no-verify` to skip).
+Two findings from building it:
+- The source CSVs carry **explicit zero rows** where a `GROUP BY` yields no row at all. Absent and
+  `n = 0` mean the same thing and the comparison treats them as equal; the first run of the gate
+  reported 26 false failures before that was fixed.
+- The `hierarchy_*_counts.csv` flow columns (`handed on`, and `underconfident` at hops 1–2) are
+  **not** derivable from `routing` alone — they need the per-hop incoming set, which is
+  reconstructed in SQL as "underconfident at every earlier hop". That the re-derivation matches all
+  30 rows per hierarchy per variant is the strongest evidence the unpivot is right.
 
 This gate is what proves the unpivot is correct, and it is cheap and worth showing in the talk.
 
@@ -333,7 +343,7 @@ Full scope, nothing cut, in the order that keeps the project shippable at every 
 |---|---|---|
 | 0 | Branch `feature/adni-explorer`; move the scaffold to `explorer/`; add `explorer-ci.yml` | ✅ **done 2 Dec** |
 | 1 | Install Node per §9.1 (tarball → `~/.local`) | ✅ **done 2 Dec** — `node -v` → v24.23.0 |
-| 2 | SQLite schema + `loader/load.py` + pytest | §5.2 verification gate passes |
+| 2 | SQLite schema + `loader/load.py` + pytest | ✅ **done 2 Dec** — gate passes on all 15 variants; 32 pytest tests green |
 | 3 | Next.js + tRPC + Drizzle scaffold, one health procedure | page renders, procedure returns |
 | 4 | `experiments.list`/`.get` + grid + detail | a variant can be clicked and read |
 | 5 | ROC overlay + confidence bands | curves render; counts match the CSVs |

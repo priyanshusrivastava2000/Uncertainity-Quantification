@@ -5,9 +5,12 @@ from typing import Sequence
 
 import numpy as np
 import pandas as pd
+from sklearn.base import BaseEstimator, ClassifierMixin
+from sklearn.calibration import CalibratedClassifierCV
 from sklearn.impute import SimpleImputer
 from sklearn.metrics import average_precision_score, roc_auc_score
 from sklearn.model_selection import StratifiedKFold
+from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
 from .clg_lasso import CLGLasso
@@ -46,6 +49,50 @@ def predict_proba(clf: CLGLasso, X: np.ndarray) -> np.ndarray:
 def decision_scores(clf: CLGLasso, X: np.ndarray) -> np.ndarray:
     columns, n = to_columns(X)
     return clf.decision_function(columns, n)
+
+
+class CLGLassoClassifier(ClassifierMixin, BaseEstimator):
+    """CLGLasso behind the scikit-learn estimator interface (labels 0/1), so sklearn's
+    own tools - CalibratedClassifierCV, cross_val_predict - can fit and score it."""
+
+    def __init__(self, lam: float = 1.0):
+        self.lam = lam
+
+    def fit(self, X, y):
+        self.classes_ = np.array([0, 1])
+        self.model_ = fit_clg(np.asarray(X, dtype=float),
+                              np.where(np.asarray(y) == 1, 1.0, -1.0), self.lam)
+        return self
+
+    def decision_function(self, X):
+        return decision_scores(self.model_, np.asarray(X, dtype=float))
+
+    def predict_proba(self, X):
+        p = predict_proba(self.model_, np.asarray(X, dtype=float))
+        return np.column_stack([1.0 - p, p])
+
+    def predict(self, X):
+        return (self.decision_function(X) >= 0).astype(int)
+
+
+def calibrated_model(X_train, gold_train, lam, folds: int = 5, seed: int = 0):
+    """Platt (sigmoid) calibration of a CLG-Lasso with sklearn's CalibratedClassifierCV.
+
+    ensemble=False: out-of-fold scores on the train rows (the same median-impute +
+    standardise and the same folds as out_of_fold_predictions) fit one sigmoid, and the
+    classifier is refitted on all train rows. Lambda is the one already selected."""
+    pipeline = Pipeline([("impute", SimpleImputer(strategy="median")),
+                         ("scale", StandardScaler()),
+                         ("clg", CLGLassoClassifier(lam))])
+    cv = StratifiedKFold(n_splits=folds, shuffle=True, random_state=seed)
+    return CalibratedClassifierCV(pipeline, method="sigmoid", cv=cv,
+                                  ensemble=False).fit(X_train, gold_train)
+
+
+def platt_parameters(calibrated: CalibratedClassifierCV) -> tuple[float, float]:
+    """(a, b) of the fitted sigmoid: P = 1 / (1 + exp(a * score + b))."""
+    sigmoid = calibrated.calibrated_classifiers_[0].calibrators[0]
+    return float(sigmoid.a_), float(sigmoid.b_)
 
 
 def out_of_fold_predictions(X, y, train, test, lam, folds: int = 5, seed: int = 0):

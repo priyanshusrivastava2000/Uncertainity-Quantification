@@ -144,7 +144,7 @@ def main(argv: list | None = None) -> None:
                         choices=[*MODELS, "all", "single", "fusion"],
                         help="'single' is the three modalities alone, 'fusion' the two "
                              "combined models, 'all' is every model (default)")
-    parser.add_argument("--hi", type=float, default=0.80)
+    parser.add_argument("--hi", type=float, default=0.70)
     parser.add_argument("--min-coverage", type=float, default=0.5)
     parser.add_argument("--folds", type=int, default=5)
     parser.add_argument("--cv-seed", type=int, default=0)

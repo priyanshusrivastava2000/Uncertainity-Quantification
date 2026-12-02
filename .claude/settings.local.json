@@ -1,0 +1,7 @@
+{
+  "permissions": {
+    "allow": [
+      "PowerShell($p = Get-Command python, python3, py -ErrorAction SilentlyContinue; if \\($p\\) { $p | Select-Object Name, Source | Format-Table -AutoSize } else { \"no python on PATH\" }; \"--- env ---\"; if \\($env:ADNIUQ_DATA_DIR\\) { $env:ADNIUQ_DATA_DIR } else { \"ADNIUQ_DATA_DIR not set\" })"
+    ]
+  }
+}

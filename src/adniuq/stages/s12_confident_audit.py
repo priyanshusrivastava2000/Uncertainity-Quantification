@@ -14,14 +14,11 @@ from ..paths import (
     ensure_output_dirs,
     require,
 )
+from ..figures import plot_audit
 from .s10_modality_handoff import (
-    CELL_COLOURS,
-    INK,
     MODALITIES,
     MODELS,
-    MUTED,
     SOURCE_GATE,
-    SURFACE,
     SWEEP,
     fit_model,
     make_split,
@@ -288,76 +285,6 @@ def summary_row(patients, incoming_n, source, target, args) -> dict:
     }
 
 
-def plot_audit(patients, source, target, args, out_path: Path) -> None:
-    """Waterfall: what a second opinion would do to the calls the source model kept.
-
-    Starts at the number the source model got right, subtracts the good calls the
-    target would overturn (broken), adds the bad calls it would fix (rescued), and
-    lands on what the target would have got right. The two middle bars are the whole
-    argument: if BROKEN is short, the confident calls are stable under a dearer test.
-    """
-    import matplotlib
-
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
-
-    s_correct = patients[f"{source}_correct"].to_numpy() == 1
-    t_correct = patients[f"{target}_correct"].to_numpy() == 1
-    n = len(patients)
-
-    start = int(s_correct.sum())
-    broken = int((s_correct & ~t_correct).sum())
-    rescued = int((~s_correct & t_correct).sum())
-    finish = int(t_correct.sum())
-
-    fig = plt.figure(figsize=(7.6, 5.0))
-    fig.patch.set_facecolor(SURFACE)
-    ax = fig.add_subplot(111)
-    ax.set_facecolor(SURFACE)
-
-    after_broken = start - broken
-    # (x, bottom, height, colour, label, value-text)
-    bars = [
-        (0, 0, start, CELL_COLOURS["high-correct"], f"{name(source)}\nwas right", f"{start}"),
-        (1, after_broken, broken, CELL_COLOURS["high-incorrect"], "BROKEN", f"-{broken}"),
-        (2, after_broken, rescued, CELL_COLOURS["low-correct"], "RESCUED", f"+{rescued}"),
-        (3, 0, finish, CELL_COLOURS["high-correct"],
-         f"{name(target)}\nwould be right", f"{finish}"),
-    ]
-    for x, bottom, height, colour, label, value in bars:
-        ax.bar(x, height, bottom=bottom, width=0.56, color=colour,
-               edgecolor=SURFACE, linewidth=2)
-        ax.text(x, bottom + height + 0.015 * start, value, ha="center", va="bottom",
-                fontsize=12, fontweight="bold", color=INK)
-
-    # connectors between the running totals
-    for x0, y in ((0, start), (1, after_broken), (2, after_broken + rescued)):
-        ax.plot([x0 + 0.28, x0 + 1 - 0.28], [y, y], color="#c8c8c8",
-                linewidth=1.1, linestyle=(0, (3, 3)), zorder=0)
-
-    ax.set_xticks(range(4))
-    ax.set_xticklabels([b[4] for b in bars], fontsize=10, color=INK)
-    ax.set_ylabel("correct calls", fontsize=10.5, color=INK)
-    ax.set_ylim(0, start * 1.22)
-    ax.tick_params(colors=MUTED, length=0)
-    ax.grid(axis="y", color="#ececec", linewidth=1)
-    ax.set_axisbelow(True)
-    for spine in ax.spines.values():
-        spine.set_visible(False)
-
-    ax.set_title(
-        f"Second opinion on the {n} patients {name(source)} kept",
-        fontsize=12.5, fontweight="bold", color=INK, pad=26,
-    )
-    pct = 100.0 * broken / n if n else 0.0
-    ax.text(0.5, 1.015,
-            f"{name(target)} would overturn {broken} of {name(source)}'s correct calls "
-            f"({pct:.1f}% of the kept patients)",
-            transform=ax.transAxes, ha="center", fontsize=9.5, color=MUTED)
-
-    fig.savefig(out_path, dpi=150, facecolor=SURFACE,
-                bbox_inches="tight", pad_inches=0.14)
-    plt.close(fig)
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="s12_confident_audit",
@@ -381,7 +308,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--test-size", type=float, default=0.50,
                         help="held-out fraction of the 776 tri-modal patients")
     parser.add_argument("--seed", type=int, default=42, help="seed for the 50-50 split")
-    parser.add_argument("--hi", type=float, default=0.80,
+    parser.add_argument("--hi", type=float, default=0.70,
                         help="confidence at or above which a patient is HIGH band")
     parser.add_argument("--min-coverage", type=float, default=0.5)
     parser.add_argument("--folds", type=int, default=5)
@@ -564,7 +491,7 @@ def main(argv: list | None = None) -> None:
     summary_csv = write_csv(pd.DataFrame([summary]),
                             confident_audit_path(tag, "summary.csv"))
     png = confident_audit_path(tag, "audit.png")
-    plot_audit(patients, source, target, args, png)
+    plot_audit(patients, source, target, name(source), name(target), png)
     xlsx = write_excel(sheets, confident_audit_path(tag, "audit.xlsx"))
 
     print(f"\n  written to {CONFIDENT_AUDIT_DIR}:")

@@ -8,6 +8,7 @@ import pandas as pd
 from sklearn.model_selection import StratifiedShuffleSplit
 
 from ..features import all_features, covered
+from ..figures import plot_hop, plot_score_ridgeline
 from ..io import upsert_row, write_csv, write_excel
 from ..modeling import (
     evaluate,
@@ -45,19 +46,10 @@ MODALITIES = ("mmse", "mri", "csf")
 
 SWEEP = (0.55, 0.60, 0.65, 0.70, 0.75, 0.80, 0.85, 0.90)
 
-# the gate a source model must clear to keep a patient defaults to the band threshold;
-# MMSE is the exception because its confidence tops out around 0.74, so at 0.80 it would
-# hand off every patient and the hop would stop being a selection
-SOURCE_GATE = {"mmse": 0.70}
-
-INK, MUTED, SURFACE = "#1a1a1a", "#6b6b6b", "#ffffff"
-CELL_COLOURS = {
-    "high-correct": "#2c6fbb",
-    "high-incorrect": "#c0392b",
-    "low-correct": "#a9c8e8",
-    "low-incorrect": "#e8b0a8",
-}
-
+# the gate a source model must clear to keep a patient is the band threshold, and it is
+# now the same 0.70 for every model: MMSE used to need a lower gate of its own because its
+# confidence tops out around 0.74, but at a 0.70 band that exception is the default
+SOURCE_GATE = {}
 
 def name(key: str) -> str:
     return MODELS[key]["display"]
@@ -135,6 +127,10 @@ def fit_model(key: str, frames: dict, y, train, test, args) -> dict:
         "metrics": metrics,
         "ci": ci,
         "curve": curve,
+        # the classifier fitted on the whole train half, and the columns it reads, so a
+        # caller can keep the model itself and not only its scores
+        "model": clf,
+        "features": feats,
     }
 
 
@@ -407,79 +403,6 @@ def hop_summary_row(patients: pd.DataFrame, incoming_n, source, target, args) ->
     }
 
 
-def plot_hop(patients: pd.DataFrame, source, target, args, out_path: Path) -> None:
-    """Where the handed-off patients land under the target model.
-
-    Only the composition bar is drawn: the correctness-transition 2x2 that used to
-    sit beside it is reported through the confident audit instead.
-    """
-    import matplotlib
-
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
-
-    became = patients["became_confident"].to_numpy() == 1
-    s_correct = patients[f"{source}_correct"].to_numpy() == 1
-    t_correct = patients[f"{target}_correct"].to_numpy() == 1
-    n = len(patients)
-
-    fig = plt.figure(figsize=(7.4, 5.4))
-    fig.patch.set_facecolor(SURFACE)
-    ax = fig.add_subplot(111)
-    ax.set_facecolor(SURFACE)
-
-    columns = [
-        (f"{name(source)}\n(all LOW conf)", [
-            ("right", int(s_correct.sum()), CELL_COLOURS["low-correct"]),
-            ("wrong", int((~s_correct).sum()), CELL_COLOURS["low-incorrect"]),
-        ]),
-        (f"{name(target)}", [
-            ("HIGH & right", int((became & t_correct).sum()), CELL_COLOURS["high-correct"]),
-            ("HIGH & WRONG", int((became & ~t_correct).sum()), CELL_COLOURS["high-incorrect"]),
-            ("low & right", int((~became & t_correct).sum()), CELL_COLOURS["low-correct"]),
-            ("low & wrong", int((~became & ~t_correct).sum()), CELL_COLOURS["low-incorrect"]),
-        ]),
-    ]
-    for x, (_column_label, segments) in enumerate(columns):
-        bottom = 0
-        for label, value, colour in segments:
-            if not value:
-                continue
-            ax.bar(x, value, bottom=bottom, width=0.55, color=colour, edgecolor=SURFACE,
-                   linewidth=2)
-            dark = colour in (CELL_COLOURS["high-correct"], CELL_COLOURS["high-incorrect"])
-            if value < 0.08 * n:  # too thin to hold two lines of text
-                ax.text(x + 0.31, bottom + value / 2.0, f"{label}  {value}", ha="left",
-                        va="center", fontsize=9, color=INK)
-            else:
-                ax.text(x, bottom + value / 2.0, f"{label}\n{value}", ha="center",
-                        va="center", fontsize=9.5, color=("#ffffff" if dark else INK))
-            bottom += value
-
-    ax.set_xticks([0, 1])
-    ax.set_xlim(-0.5, 1.7)
-    ax.set_xticklabels([c[0] for c in columns], fontsize=11, color=INK)
-    ax.set_ylabel("patients", fontsize=10.5, color=INK)
-    ax.tick_params(colors=MUTED, length=0)
-    ax.grid(axis="y", color="#ececec", linewidth=1)
-    ax.set_axisbelow(True)
-    for spine in ax.spines.values():
-        spine.set_visible(False)
-
-    ax.set_title(
-        f"Handing the unsure patients from {name(source)} to {name(target)}",
-        fontsize=12.5, fontweight="bold", color=INK, pad=26,
-    )
-    ax.text(0.5, 1.015,
-            f"{n} handed on   -   {int(became.sum())} reach confidence "
-            f">= {args.hi:.2f} under {name(target)}",
-            transform=ax.transAxes, ha="center", fontsize=9.5, color=MUTED)
-
-    fig.savefig(out_path, dpi=150, facecolor=SURFACE,
-                bbox_inches="tight", pad_inches=0.14)
-    plt.close(fig)
-
-
 def build_parser(prog: str, description: str, default_chain: list) -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog=prog, description=description)
     parser.add_argument("--chain", nargs="+", default=default_chain,
@@ -489,7 +412,7 @@ def build_parser(prog: str, description: str, default_chain: list) -> argparse.A
     parser.add_argument("--test-size", type=float, default=0.50,
                         help="held-out fraction of the 776 tri-modal patients")
     parser.add_argument("--seed", type=int, default=42, help="seed for the 50-50 split")
-    parser.add_argument("--hi", type=float, default=0.80,
+    parser.add_argument("--hi", type=float, default=0.70,
                         help="confidence at or above which a patient is HIGH band")
     parser.add_argument("--hi-source", type=float, nargs="+", default=None,
                         help="gate the source model must clear to keep a patient - one "
@@ -650,6 +573,14 @@ def run_handoff(args, source_gates, paths, title: str) -> None:
         "model_summary": models,
     }
     hop_rows, figures, hop_frames = [], [], []
+
+    # one per chain rather than one per hop: it is a property of the models, not of
+    # any handoff between them, so it is drawn before the chain is walked
+    ridge_png = paths["dir"] / "score_ridgeline.png"
+    plot_score_ridgeline([fits[m]["proba"] for m in keys],
+                         [name(m) for m in keys], gold, args.hi, ridge_png)
+    figures.append(ridge_png)
+
     incoming = np.ones(len(test), dtype=bool)
 
     for i, (source, target) in enumerate(zip(args.chain, args.chain[1:]), start=1):
@@ -681,7 +612,7 @@ def run_handoff(args, source_gates, paths, title: str) -> None:
         sheets[f"{tag}_sweep"] = threshold_sweep(fits, incoming, source, target, args)
 
         png = paths["dir"] / f"{figure_tag}.png"
-        plot_hop(patients, source, target, args, png)
+        plot_hop(patients, source, target, name(source), name(target), png)
         figures.append(png)
 
         print(f"  incoming            : {incoming_n}")
@@ -805,7 +736,7 @@ def run_handoff(args, source_gates, paths, title: str) -> None:
         print("\n  handoff summary:")
         print(pd.DataFrame(hop_rows).to_string(index=False))
 
-    print(f"\n  written to {paths["dir"]}:")
+    print(f"\n  written to {paths['dir']}:")
     for path in [paths["split_csv"], paths["all_patients_csv"], paths["predictions_csv"],
                  paths["results_csv"], xlsx, *figures]:
         print(f"    {Path(path).name}")

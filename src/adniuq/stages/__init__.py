@@ -13,4 +13,10 @@ STAGES = (
     "s10_modality_handoff",
     "s11_fusion_handoff",
     "s12_confident_audit",
+    "s13_hop_outcome_maps",
+    "s14_fixed_split",
+    "s15_fixed_split_hops",
+    "s16_confidence_grids",
+    "s17_robustness",
+    "s18_results",
 )

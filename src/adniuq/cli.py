@@ -5,6 +5,12 @@ import sys
 
 from .stages import STAGES
 
+
+def _calibrated(seed: int) -> str:
+    """The calibrated split's directory; seed 2026 is the original 50-50 split."""
+    return "13_fixed_split_calibrated" + ("" if seed == 2026 else f"_seed{seed}")
+
+
 PIPELINE = (
     ("s01_baseline_data", []),
     ("s02_trimodal_baseline", []),
@@ -19,6 +25,29 @@ PIPELINE = (
     ("s10_modality_handoff", []),
     ("s11_fusion_handoff", []),
     ("s12_confident_audit", []),
+    ("s13_hop_outcome_maps", []),
+    ("s14_fixed_split", []),
+    ("s15_fixed_split_hops", []),
+    ("s16_confidence_grids", []),
+    # the same 50-50 split with the class imbalance taken out of the probabilities
+    ("s14_fixed_split", ["--prior-correct", "--out", "13_fixed_split_corrected"]),
+    ("s15_fixed_split_hops", ["--out", "13_fixed_split_corrected"]),
+    ("s16_confidence_grids", ["--out", "13_fixed_split_corrected"]),
+    # five more prior-corrected 50-50 splits, then everything across all six
+    *[step for seed in range(2027, 2032) for step in (
+        ("s14_fixed_split", ["--prior-correct", "--seed", str(seed),
+                             "--out", f"13_fixed_split_corrected_seed{seed}"]),
+        ("s15_fixed_split_hops", ["--out", f"13_fixed_split_corrected_seed{seed}"]),
+    )],
+    # the same six splits, Platt-calibrated before the prior correction
+    *[step for seed in range(2026, 2032) for step in (
+        ("s14_fixed_split", ["--calibrate", "sigmoid", "--prior-correct",
+                             "--seed", str(seed), "--out", _calibrated(seed)]),
+        ("s15_fixed_split_hops", ["--out", _calibrated(seed)]),
+    )],
+    ("s16_confidence_grids", ["--out", "13_fixed_split_calibrated"]),
+    ("s17_robustness", []),
+    ("s18_results", []),
 )
 
 USAGE = (
