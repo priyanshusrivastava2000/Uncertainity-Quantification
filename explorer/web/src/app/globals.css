@@ -1,1 +1,100 @@
 @import "tailwindcss";
+
+/*
+ * Chart tokens.
+ *
+ * Categorical slots 1-5 in their validated order (blue, orange, aqua, yellow,
+ * magenta) carry the five models; status good/critical carry correct/incorrect.
+ * The dark column is the same hues re-stepped for the dark surface, not an
+ * automatic flip. Both palettes pass the six checks in both modes; the three
+ * light slots under 3:1 contrast are relieved by the metrics table and by
+ * direct labels on the curve ends.
+ */
+.viz-root {
+  color-scheme: light;
+  --surface-1: #fcfcfb;
+  --text-primary: #0b0b0b;
+  --text-secondary: #52514e;
+  --text-muted: #898781;
+  --gridline: #e1e0d9;
+  --axis: #c3c2b7;
+
+  --series-1: #2a78d6;
+  --series-2: #eb6834;
+  --series-3: #1baf7a;
+  --series-4: #eda100;
+  --series-5: #e87ba4;
+
+  --status-good: #0ca30c;
+  --status-critical: #d03b3b;
+
+  /* Sequential blue, light->dark: magnitude inside a 2x2 grid cell. */
+  --seq-1: #e8f1fd;
+  --seq-2: #cde2fb;
+  --seq-3: #9ec5f4;
+  --seq-4: #5598e7;
+  --seq-5: #2a78d6;
+  --seq-ink-1: #0b0b0b;
+  --seq-ink-2: #0b0b0b;
+  --seq-ink-3: #0b0b0b;
+  --seq-ink-4: #ffffff;
+  --seq-ink-5: #ffffff;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark;
+    --surface-1: #1a1a19;
+    --text-primary: #f0efec;
+    --text-secondary: #c3c2b7;
+    --text-muted: #898781;
+    --gridline: #2c2c2a;
+    --axis: #383835;
+
+    --series-1: #3987e5;
+    --series-2: #d95926;
+    --series-3: #199e70;
+    --series-4: #c98500;
+    --series-5: #d55181;
+
+    /* On a dark surface the ramp runs the other way: near-zero recedes. */
+    --seq-1: #11243a;
+    --seq-2: #104281;
+    --seq-3: #184f95;
+    --seq-4: #2a78d6;
+    --seq-5: #86b6ef;
+    --seq-ink-1: #c3c2b7;
+    --seq-ink-2: #f0efec;
+    --seq-ink-3: #f0efec;
+    --seq-ink-4: #ffffff;
+    --seq-ink-5: #0b0b0b;
+  }
+}
+
+:root[data-theme="dark"] .viz-root {
+  color-scheme: dark;
+  --surface-1: #1a1a19;
+  --text-primary: #f0efec;
+  --text-secondary: #c3c2b7;
+  --text-muted: #898781;
+  --gridline: #2c2c2a;
+  --axis: #383835;
+
+  --series-1: #3987e5;
+  --series-2: #d95926;
+  --series-3: #199e70;
+  --series-4: #c98500;
+  --series-5: #d55181;
+
+  /* On a dark surface the ramp runs the other way: near-zero recedes. */
+  --seq-1: #11243a;
+  --seq-2: #104281;
+  --seq-3: #184f95;
+  --seq-4: #2a78d6;
+  --seq-5: #86b6ef;
+  --seq-ink-1: #c3c2b7;
+  --seq-ink-2: #f0efec;
+  --seq-ink-3: #f0efec;
+  --seq-ink-4: #ffffff;
+  --seq-ink-5: #0b0b0b;
+}

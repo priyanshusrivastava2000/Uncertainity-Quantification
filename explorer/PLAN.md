@@ -155,7 +155,16 @@ Mapping: bare `13_fixed_split` → baseline/50-50/2026; `_corrected` / `_calibra
 | `roc_all_models.csv` | **1** variant (692 rows) | `roc_points` |
 | `roc_summary.csv` | **2** variants | merged into `models` |
 | `calibration.csv` | 6 calibrated variants (11 rows) | `calibration` |
-| `confidence_grids/`, `*.png`, `*.xlsx` | various | **out of scope** |
+| `confidence_grids/confidence_grids.csv` | 3 variants (50/50 seed 2026) | **nothing — derived in SQL** (§7.3) |
+| `confidence_grids/*.png`, other `*.png`, `*.xlsx` | various | **out of scope** |
+
+Opened 2 Dec: `confidence_grids.csv` is exactly the 2x2 the homepage needs — `figure, panel, n,
+confident_correct, confident_incorrect, underconfident_correct, underconfident_incorrect` — in three
+figures (`standalone`, `hierarchy_modality`, `hierarchy_fusion`). The explorer's derivation
+reproduces it cell for cell, so it is **not loaded**: deriving covers all 15 variants rather than
+the 3 that ship the file, and its `n` column (388 -> 220 -> 117) independently confirms the
+hand-off arithmetic in §5.2's gate. Its `standalone` figure — each model used alone rather than at
+its place in a chain — is a comparison the app does not yet surface (§9.10).
 
 ### 3.5 Also out of scope (for now)
 `outputs/14_robustness/` (10 aggregate CSVs) and `outputs/01`–`12`. Candidate for a later
@@ -248,11 +257,24 @@ rows. Server Components call procedures in-process via `createCallerFactory`; th
 |---|---|---|
 | `experiments.list` | — | 15 rows with method/split/seed/test_n/headline AUC |
 | `experiments.get` | `{ id }` | experiment + its 5 models + calibration rows |
-| `roc.byExperiment` | `{ id }` | per-model curve points |
+| `roc.byExperiment` | `{ id }` | per-model curve points, **derived from `predictions`** (§6.2) |
 | `confidence.bands` | `{ id }` | SQL `GROUP BY` band × correct × gold |
 | `compare.diff` ⭐ | `{ a, b }` | metric deltas · subjects whose band changed · subjects whose hop changed |
 | `subjects.get` | `{ rid }` | that subject across all 15 variants, per model and per hierarchy |
+| `methods.summary` | `{ method }` | one homepage tab: AUC spread, tests saved, per-stage grids (§7.3) |
 | `robustness.summary` | — | *(stretch, §9.4)* |
+
+### 6.2 ROC curves are derived, not read
+`roc_all_models.csv` is written for **one** of the fifteen variants, so a ROC screen reading stored
+points would be empty fourteen times out of fifteen. Every variant does carry per-subject
+`p_converter` and `y`, which is all a curve needs, so `roc.byExperiment` derives the curve in
+`src/lib/roc.ts` — the same "derive, don't store" choice as §4.1, for the same reason.
+
+The derivation is checked rather than trusted: each curve's trapezoid AUC is compared against the
+`roc_auc` scikit-learn computed, and the procedure returns `aucMatchesStored` per model so a
+disagreement reaches the screen instead of quietly drawing a wrong curve. **All 75 curves (15 x 5)
+agree to 4dp.** Tied scores are collapsed into a single point, since no threshold can separate two
+subjects with the same score.
 
 ### 6.1 The one non-trivial query
 `compare.diff` is a self-join on `predictions` across two `experiment_id` values, filtered to rows
@@ -265,14 +287,51 @@ the presentation** — it is the feature whose session gets recorded.
 
 | Route | Contents |
 |---|---|
-| `/` | **Experiments grid** — 15 rows, sortable by method/split/seed/AUC, click through |
-| `/experiment/[id]` | **Detail** — 5-model metrics table, ROC overlay, confidence-band breakdown, calibration panel where present |
+| `/` | **The three experiments**, one per tab (§7.3) — description, AUC, tests saved, confidence grids |
+| `/experiments` | **Index** — 15 rows, sortable by method/split/seed/AUC, click through |
+| `/experiments/[id]` | **Detail** — 5-model metrics table, ROC overlay, confidence-band breakdown, calibration panel where present |
 | `/compare?a=&b=` ⭐ | **The slice** — two pickers, metric delta table, overlaid ROCs, changed-subject list |
 | `/subject/[rid]` | **Drill-down** — one subject across all 15 variants, where it was decided, whether that held across seeds |
+
+`/experiment/[id]` redirects to `/experiments/[id]`: the old path exists in screenshots and notes,
+and a list and a detail route differing by one character is a trap.
+
+### 7.3 The homepage — three experiments, not a ranking
+Revised 2 Dec on the author's instruction. The three methods are **not compared**; the seeds exist
+to show how far a result moves on randomness alone. Each tab therefore *describes* its experiment
+and reports it, at the 50/50 split:
+
+1. **Description** — what was tried and why (`src/lib/methods.ts`)
+2. **AUC per model** — the mean across that method's seeds, with the observed range. A single
+   seed's figure to 4dp implies precision the data lacks: corrected MMSE swings 0.597–0.671 on the
+   seed alone. Baseline has one 50/50 run, so it shows one figure and says so.
+3. **Tests saved** — `2 x (decided at hop 1) + 1 x (decided at hop 2)`, out of `n x 2`, per chain,
+   shown beside the confidently-wrong count because a confidently wrong decision saves tests too.
+4. **Confidence grids** — a 2x2 of correct/incorrect x confident/underconfident per stage, for the
+   single-modality chain then the combined chain. Hovering a cell reveals its stable/converter
+   split: collapsed, baseline hop 1 reads "123 correct, 45 wrong"; split, it reads "of the 46
+   converters MMSE was confident about, 5 right".
+
+Cell shade is sequential blue by share of the stage's incoming subjects; the row and column headers
+carry the meaning, so nothing depends on colour alone.
 
 ### 7.1 Components
 `ExperimentTable` · `MetricsTable` · `RocChart` · `BandBreakdown` · `CalibrationPanel` ·
 `ExperimentPicker` · `DeltaTable` · `ChangedSubjectsTable` · `SubjectTimeline`
+
+The first five exist as of 2 Dec. Charts are Client Components fed by props from Server Components,
+so no query code reaches the browser; `MODEL_ORDER` and friends live in `src/lib/models.ts` rather
+than in a router, because importing them from `src/server/` drags `better-sqlite3` into the client
+bundle and the build rightly fails.
+
+Two Next 16 constraints shaped the pages: with Cache Components on, **`searchParams` and `params`
+are themselves dynamic IO** and must be awaited *inside* a `<Suspense>` boundary, not in the page
+body. Both pages therefore prerender a static shell and stream the data in.
+
+Chart colour follows `dataviz`: the five models take categorical slots 1-5 in validated order
+(blue, orange, aqua, yellow, magenta), correct/incorrect take status good/critical, and both
+palettes pass all six checks in light and dark. Three light-mode slots sit under 3:1 contrast, so
+the metrics table doubles as the required table view.
 
 ### 7.2 Rendering
 Grid and detail are Server Components (fetch on the server). `/compare` is a Client Component
@@ -341,6 +400,9 @@ Uncertainity-Quantification/            # public · default branch: master
 | 9.2 | Keeping `explorer/loader/schema.sql` and Drizzle migrations in sync — one source or two? | ✅ **Resolved 2 Dec — the duplication is gone, not policed.** `explorer/loader/schema.sql` is **deleted**. `web/src/db/schema.ts` is the single source of truth; `drizzle-kit generate` writes `web/src/db/migrations/*.sql`, and `load.py` applies that same committed SQL (`--> statement-breakpoint` is a comment, so `executescript` reads it as-is). One artifact, so no sync and no CI guard job. The loader still needs no Node. |
 | 9.3 | **ADNI data use agreement** — `rid` is a subject identifier. | ✅ **Resolved 2 Dec, premise changed:** the repo is **public**, so "stays private" no longer applies. Rule is now *RIDs never leave this machine* — db gitignored, fixtures synthetic, subject screens local-only, no RID screenshots. See §2.5. |
 | 9.4 | `outputs/14_robustness/` as a fifth screen | Stretch |
+| 9.8 | **The two `roc_summary.csv` files have different schemas.** The baseline ships `sensitivity/specificity/TP/FP/FN/TN`; the corrected variant ships `sens_before/spec_before/sens_after/spec_after` instead. The loader merges what it finds and leaves the rest NULL, so the detail page hides the confusion column for 14 of 15 variants. The corrected variant's before/after sensitivity is *exactly* the "did the correction help?" question this app exists to answer — but it exists for one variant only, so a screen built on it would be empty 14 times. **Deferred, not forgotten.** | Open |
+| 9.10 | `confidence_grids.csv`'s **`standalone`** figure contrasts a model used alone with the same model at its hop in a chain. Baseline CSF alone is confident about 195 subjects and right on 157 (80.5%); at hop 3 it is confident about 45 and right on 31 (68.9%), because by then it only sees what the earlier models could not call. `methods.summary` already returns the standalone grids; no screen shows them yet. | Open |
+| 9.9 | **Calibrated and corrected variants have identical AUC at every seed.** Not a bug: Platt scaling is monotonic, so it cannot change the ranking a curve is built from. Worth stating out loud in the talk — it is the kind of thing a stored-number comparison would make look like a duplicate-data error. | Noted |
 | 9.5 | Deadline is Friday and two of four build days are already gone | Accepted — full scope, nothing cut |
 | 9.7 | `master`, not `main`, is the default branch — CI triggers and PR base must both say `master` | Noted; handled in §8.2/§8.4 |
 | 9.6 | Scaffold already created (`CLAUDE.md`, `loader/schema.sql`, empty dirs) | ✅ **Resolved 2 Dec:** kept, moved into `explorer/` on the branch. The standalone `~/Documents/adni-explorer` working copy (an empty git repo, no commits) is now redundant and can be deleted. |
@@ -357,8 +419,9 @@ Full scope, nothing cut, in the order that keeps the project shippable at every 
 | 1 | Install Node per §9.1 (tarball → `~/.local`) | ✅ **done 2 Dec** — `node -v` → v24.23.0 |
 | 2 | SQLite schema + `loader/load.py` + pytest | ✅ **done 2 Dec** — gate passes on all 15 variants; 32 pytest tests green |
 | 3 | Next.js + tRPC + Drizzle scaffold, one health procedure | ✅ **done 2 Dec** — `/` renders real row counts; `health.check` returns over both the in-process caller and `/api/trpc` |
-| 4 | `experiments.list`/`.get` + grid + detail | a variant can be clicked and read |
-| 5 | ROC overlay + confidence bands | curves render; counts match the CSVs |
+| 4 | `experiments.list`/`.get` + grid + detail | ✅ **done 2 Dec** — sortable 15-row grid; detail shows metrics, bands, routing, calibration |
+| 5 | ROC overlay + confidence bands | ✅ **done 2 Dec** — curves **derived** for all 15 variants; all 75 agree with the pipeline's AUC |
+| 5b | Homepage rebuilt as three tabs; table moved to `/experiments` (§7.3) | ✅ **done 2 Dec** — grids reproduce `confidence_grids.csv` cell for cell; 27 Vitest tests |
 | 6 | ⭐ `compare.diff` + `/compare` | corrected vs calibrated answered on one screen |
 | 7 | `/subject/[rid]` | one subject traced across all 15 variants |
 | 8 | Vitest + Playwright + GitHub Actions | CI green |
